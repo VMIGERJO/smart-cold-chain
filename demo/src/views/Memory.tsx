@@ -38,8 +38,8 @@ export function Memory({ state }: { state: Snapshot }): ComponentChildren {
     <section className="panel memory" aria-labelledby="memory-title">
       <h2 id="memory-title">Memory chip</h2>
       <p className="muted small">
-        One square is one record. The device only adds at the end, and each record carries a
-        seal that also covers the one before it. That is how it recognises a half-written one.
+        Each square is one record, and new ones are always added at the end. A record includes a
+        checksum that also covers the record before it, so a half-written one gets noticed.
       </p>
       <svg
         viewBox={`0 0 ${COLUMNS * CELL} ${height}`}

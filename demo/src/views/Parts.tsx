@@ -15,7 +15,7 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   { name: "Probe driver", text: "Checks every answer before using it", kind: "real" },
   {
     name: "Record log",
-    text: "Stores readings so that a power cut can’t harm them",
+    text: "Keeps stored readings safe when the power fails",
     kind: "real",
   },
   { name: "Memory chip", text: "Follows the rules of real flash memory", kind: "stand-in" },
@@ -43,7 +43,7 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   },
   {
     name: "Real hardware",
-    text: "Comes last. Nothing has run on a real board yet",
+    text: "Nothing has run on a real board yet",
     kind: "planned",
   },
 ];

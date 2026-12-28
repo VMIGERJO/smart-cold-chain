@@ -5,8 +5,8 @@ import type { StationControl } from "./use-station.ts";
 
 function unfinished({ keptUnfinished, skippedHalf }: Restart): string {
   if (keptUnfinished)
-    return "The reading it was writing had just arrived whole, so it was kept.";
-  if (skippedHalf) return "It found half a reading from the moment of the cut, and skipped it.";
+    return "The one it was busy saving turned out to be complete, so that is kept too.";
+  if (skippedHalf) return "The one it was busy saving is only half there, so it gets skipped.";
   return "";
 }
 
@@ -15,34 +15,34 @@ function message(state: Snapshot): { title: string; text: string; attention: boo
   if (lostEver > 0) {
     return {
       title: `${count(lostEver, "reading")} lost`,
-      text: "This should never happen: the code has a fault.",
+      text: "That is a bug in the code, because stored readings should survive a power cut.",
       attention: true,
     };
   }
   if (!state.powered) {
     return {
       title: "The power is off",
-      text: "The cut came while a reading was being written. The device has forgotten everything except what is in its memory chip. The box keeps warming up, and nobody measures it.",
+      text: "It went off halfway through saving a reading. The box is still warming up, so the chart will have a gap until you switch the device back on.",
       attention: true,
     };
   }
   if (state.full) {
     return {
       title: "The memory is full",
-      text: `It refuses new readings and keeps all ${count(records.length, "old one")}. The memory is small here, so that you can see it fill. The planned chip holds 45 days.`,
+      text: `The device keeps its ${count(records.length, "reading")} and refuses new ones. This demo uses a small memory so you can watch it fill up. The planned chip has room for 45 days.`,
       attention: true,
     };
   }
   if (lastRestart) {
     return {
       title: "Recording again, nothing lost",
-      text: `After the power cut, the device read its memory and found all ${count(lastRestart.confirmed, "confirmed reading")}. ${unfinished(lastRestart)}`,
+      text: `The device went through its memory and found all ${count(lastRestart.confirmed, "reading")} stored before the cut. ${unfinished(lastRestart)}`,
       attention: false,
     };
   }
   return {
     title: "Recording",
-    text: "Cut the power whenever you like. A reading that was confirmed as stored must still be there afterwards.",
+    text: "Try cutting the power. Every reading that was already stored should still be there when you switch it back on.",
     attention: false,
   };
 }

@@ -17,10 +17,9 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
       <div className="title">
         <h1>Smart cold chain</h1>
         <p>
-          A small logger travels in a cool box and stores the temperature every minute. This
-          page runs the project’s own C++ code in your browser. The hardware around it is
-          simulated: the cool box, the two probes and the memory chip. Four minutes pass every
-          second.
+          A small logger in a cool box stores the temperature every minute. Here its C++ code
+          runs in your browser, with a simulated cool box, probes and memory chip. An hour takes
+          15 seconds.
         </p>
       </div>
       <Banner control={control} />

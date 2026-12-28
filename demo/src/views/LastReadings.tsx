@@ -11,7 +11,7 @@ export function LastReadings({
     <section className="panel readings" aria-labelledby="readings-title">
       <h2 id="readings-title">Last readings</h2>
       <p className="muted small">
-        When a probe fails, the device stores the reason and never a made-up temperature.
+        If a probe fails, you see the reason here instead of a temperature.
       </p>
       <div className="wide">
         <table>

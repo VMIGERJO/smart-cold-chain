@@ -40,9 +40,9 @@ export function HundredCuts({ modules }: { modules: Modules }): ComponentChildre
         <div>
           <h2 id="hundred-title">A hundred power cuts in a row</h2>
           <p>
-            The same test that runs on every change to the code: a second simulated device loses
-            power at 100 random moments. After each cut, the page compares every confirmed
-            record with what the device reads back.
+            This starts a second simulated device and cuts its power at 100 random moments,
+            checking after each cut that every stored record can still be read. The same test
+            runs whenever the code changes.
           </p>
         </div>
         <button type="button" onClick={start} disabled={busy}>
