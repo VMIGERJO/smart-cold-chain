@@ -37,6 +37,7 @@ public:
 //   board:    record <64 bytes of the record> <hash before it>
 //   computer: saved <hash of the record>
 //
+// The computer answers "no" to a line that it refuses.
 // Bytes and hashes are in hexadecimal. Each answer repeats a hash, so an old answer that comes too
 // late is not taken for a new one.
 class HostRecords : public ReceivedRecords {

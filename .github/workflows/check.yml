@@ -15,6 +15,9 @@ jobs:
       - run: cmake -G Ninja -S . -B build
       - run: cmake --build build
       - run: ctest --test-dir build -j 4 --output-on-failure
+      # The gateway tests run a whole trip with the program that was just built.
+      - run: pipx install uv==0.9.7
+      - run: gateway/check.sh
 
   # The page that runs the device code in a browser. Cloudflare builds and publishes it by itself.
   demo:

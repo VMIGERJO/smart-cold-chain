@@ -1,6 +1,7 @@
-// Cold chain M1 on the chip: opens the record log and adds a record every minute.
-// No sensors are connected yet, so every reading is stored as missing.
+// Cold chain on the chip: continues the current trip, or starts the first one, and adds a record
+// every minute. No sensors are connected yet, so every reading is stored as missing.
 #include "cold_chain/record_log.hpp"
+#include "cold_chain/trip_keeper.hpp"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_platform/partition_flash.hpp"
@@ -15,6 +16,7 @@ namespace {
 
 constexpr char kTag[] = "logger";
 constexpr auto kRecordsSubtype = static_cast<esp_partition_subtype_t>(0x40);
+constexpr auto kTripsSubtype = static_cast<esp_partition_subtype_t>(0x42);
 constexpr std::int64_t kMicrosPerSecond = 1'000'000;
 
 std::uint64_t DeviceId() {
@@ -27,17 +29,24 @@ std::uint64_t DeviceId() {
     return id;
 }
 
-bool Mount(RecordLog& log) {
+bool Mount(TripKeeper& trips, const RecordLog& log, std::uint64_t device_id) {
     const std::int64_t start = esp_timer_get_time();
-    const LogStatus status = log.Mount();
+    TripStatus status = trips.Resume();
+    if (status == TripStatus::kNoTrip) {
+        Trip first;
+        first.unix_seconds = static_cast<std::uint32_t>(start / kMicrosPerSecond);
+        first.device_id = device_id;
+        status = trips.Start(first);
+    }
     const LogSummary summary = log.Summary();
-    ESP_LOGI(kTag, "mount status %d in %lld us: %lu records, %lu torn, %lu damaged, %u slots free",
-             static_cast<int>(status), static_cast<long long>(esp_timer_get_time() - start),
+    ESP_LOGI(kTag, "trip %lu, status %d in %lld us: %lu records, %lu torn, %lu damaged, %u slots free",
+             static_cast<unsigned long>(trips.Current().number), static_cast<int>(status),
+             static_cast<long long>(esp_timer_get_time() - start),
              static_cast<unsigned long>(summary.records),
              static_cast<unsigned long>(summary.torn_slots),
              static_cast<unsigned long>(summary.damaged_slots),
              static_cast<unsigned>(log.FreeSlots()));
-    return status == LogStatus::kOk;
+    return status == TripStatus::kOk;
 }
 
 }  // namespace
@@ -45,18 +54,22 @@ bool Mount(RecordLog& log) {
 extern "C" void app_main() {
     const esp_partition_t* partition =
         esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kRecordsSubtype, "records");
-    if (partition == nullptr) {
-        ESP_LOGE(kTag, "no records partition");
+    const esp_partition_t* trips_partition =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kTripsSubtype, "trips");
+    if (partition == nullptr || trips_partition == nullptr) {
+        ESP_LOGE(kTag, "no records or trips partition");
         return;
     }
     static esp_platform::PartitionFlash flash(*partition);
     static RecordLog log(flash, esp_platform::PsaSha256);
+    static esp_platform::PartitionFlash trips_flash(*trips_partition);
+    static TripKeeper trips(trips_flash, log, esp_platform::PsaSha256);
     const std::uint64_t device_id = DeviceId();
 
-    bool mounted = Mount(log);
+    bool mounted = Mount(trips, log, device_id);
     while (true) {
         if (!mounted) {
-            mounted = Mount(log);
+            mounted = Mount(trips, log, device_id);
         }
         Reading reading;
         reading.unix_seconds =

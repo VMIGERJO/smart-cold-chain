@@ -93,6 +93,12 @@ TEST_F(HostRecordsTest, CC05_SkipsAnswersThatCameTooLate) {
     EXPECT_TRUE(records.Save(record, hash));
 }
 
+TEST_F(HostRecordsTest, CC05_ANoEndsTheQuestion) {
+    computer.answers = {"no", "saved " + Hex(StoredHash(record))};
+    EXPECT_FALSE(records.Save(record, hash));
+    EXPECT_EQ(computer.answers.size(), 1U);
+}
+
 TEST_F(HostRecordsTest, CC05_RefusesAPositionThatIsNotComplete) {
     const std::string start = "at " + Hex(hash) + " ";
     for (const std::string& end :

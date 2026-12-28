@@ -6,6 +6,7 @@ idf_component_register(
     src/ds18b20.cpp
     src/duty_cycle.cpp
     src/host_records.cpp
+    src/logger.cpp
     src/lora.cpp
     src/radio_message.cpp
     src/record.cpp

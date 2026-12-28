@@ -30,6 +30,7 @@ add_library(cold_chain_core
   ${CORE}/src/ds18b20.cpp
   ${CORE}/src/duty_cycle.cpp
   ${CORE}/src/host_records.cpp
+  ${CORE}/src/logger.cpp
   ${CORE}/src/lora.cpp
   ${CORE}/src/radio_message.cpp
   ${CORE}/src/record.cpp
@@ -47,6 +48,7 @@ add_executable(cold_chain_tests
   tests/ds18b20_test.cpp
   tests/duty_cycle_test.cpp
   tests/host_records_test.cpp
+  tests/logger_test.cpp
   tests/lora_test.cpp
   tests/power_cut_test.cpp
   tests/radio_link_test.cpp
@@ -61,9 +63,21 @@ add_executable(cold_chain_tests
   tests/trip_keeper_test.cpp
   tests/trip_test.cpp)
 target_link_libraries(cold_chain_tests PRIVATE cold_chain_core GTest::gtest_main)
+
+# A whole trip on simulated parts. The Python gateway starts it, and talks to it as to the board.
+add_executable(cold_chain_trip
+  simulation/trip.cpp
+  tests/sha256_host.cpp
+  tests/simulated_flash.cpp
+  tests/simulated_probes.cpp
+  tests/simulated_radio.cpp)
+target_include_directories(cold_chain_trip PRIVATE tests)
+target_link_libraries(cold_chain_trip PRIVATE cold_chain_core)
+
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
   target_link_libraries(cold_chain_tests PRIVATE OpenSSL::Crypto)
+  target_link_libraries(cold_chain_trip PRIVATE OpenSSL::Crypto)
 endif()
 
 enable_testing()

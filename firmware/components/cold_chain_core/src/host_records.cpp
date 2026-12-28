@@ -73,6 +73,9 @@ bool HostRecords::Ask(const Line& line, const Line& expected, Line& answer) {
         if (!channel_.Receive(answer, kAnswerMs)) {
             return false;
         }
+        if (answer.size == 2 && answer.text[0] == 'n' && answer.text[1] == 'o') {
+            return false;
+        }
         if (answer.size >= expected.size &&
             std::equal(expected.text.begin(), expected.text.begin() + expected.size,
                        answer.text.begin())) {
