@@ -4,11 +4,6 @@ import { clock, dateTime, degrees } from "./format.ts";
 import { TemperaturePlot, type Temperatures } from "./TemperaturePlot.tsx";
 import type { TripData } from "./trip-data.ts";
 
-const profileText: Record<TripData["profile"], string> = {
-  cold: "Cold storage",
-  red_cells: "Red cells and whole blood",
-  platelets: "Platelets",
-};
 const alarmText = {
   too_cold: "TOO COLD",
   too_warm: "TOO WARM",
@@ -119,8 +114,7 @@ export function TripView({ trip }: { trip: TripData }): ComponentChildren {
     <section className="panel trip-view" aria-labelledby={`trip-${trip.id}`}>
       <div className="chart-head">
         <h2 id={`trip-${trip.id}`}>
-          Trip {trip.number}, {profileText[trip.profile].toLowerCase()} at {trip.low / 100} to{" "}
-          {trip.high / 100} °C
+          Trip {trip.number}, {trip.low / 100} to {trip.high / 100} °C
         </h2>
         {trip.simulated && <strong className="tag">SIMULATED</strong>}
       </div>
