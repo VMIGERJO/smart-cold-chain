@@ -96,13 +96,13 @@ std::vector<SetSummary> WriteTrips(const std::filesystem::path& folder, std::uin
         summary.readings += static_cast<std::uint32_t>(readings.size());
         const std::optional<std::uint32_t> breach = FirstBreach(readings);
         const Alarm kind = breach ? readings[*breach - 1].alarm : Alarm::kNone;
-        summary.too_cold += kind == Alarm::kTooCold ? 1 : 0;
-        summary.too_warm += kind == Alarm::kTooWarm ? 1 : 0;
-        summary.early += breach && *breach <= kLeadMinutes ? 1 : 0;
+        summary.too_cold += kind == Alarm::kTooCold ? 1U : 0U;
+        summary.too_warm += kind == Alarm::kTooWarm ? 1U : 0U;
+        summary.early += breach && *breach <= kLeadMinutes ? 1U : 0U;
 
         std::uint32_t lid_open_minutes = 0;
         for (std::uint32_t minute = 1; minute <= plan.minutes; ++minute) {
-            lid_open_minutes += plan.LidOpen(minute) ? 1 : 0;
+            lid_open_minutes += plan.LidOpen(minute) ? 1U : 0U;
         }
         Limits limits;
         FindLimits(plan.profile, limits);

@@ -65,6 +65,39 @@ TEST(CoolBoxTest, MeltingIceHoldsTheLoadAtTheCalculatedTemperature) {
     EXPECT_NEAR(box.Load(), air * 0.8 / 0.96, 0.001);
 }
 
+TEST(CoolBoxTest, MeltingTakesTheHeatFromTheTextbook) {
+    BoxSettings settings;
+    settings.load_kg = 0.2;  // so light that its own heat hardly counts
+    CoolBox box(settings);
+    EXPECT_EQ(box.Frozen(), 1);
+    double frozen = 1;
+    while (box.Frozen() > 0) {
+        box.AdvanceMinute(25, false);
+        ASSERT_LE(box.Frozen(), frozen);
+        frozen = box.Frozen();
+    }
+    EXPECT_NEAR(box.CameIn(), 1.6 * 334'000, 5'000);
+}
+
+TEST(CoolBoxTest, PacksFromTheFreezerStartColder) {
+    BoxSettings settings;
+    const double melting = CoolBox(settings).Stored();
+    settings.ice_celsius = -18;
+    const CoolBox box(settings);
+    EXPECT_DOUBLE_EQ(box.Ice(), -18);
+    EXPECT_EQ(box.Frozen(), 1);
+    EXPECT_NEAR(melting - box.Stored(), 1.6 * 18 * 2'100, 0.001);
+}
+
+// The probe is in the middle, so the outside of the load can already be too warm.
+TEST(CoolBoxTest, TheMiddleOfTheLoadFollowsLate) {
+    CoolBox box(BoxSettings{});
+    for (int minute = 0; minute < 60; ++minute) {
+        box.AdvanceMinute(25, true);
+    }
+    EXPECT_GT(box.LoadSurface(), box.Load() + 2);
+}
+
 TEST(CoolBoxTest, WithoutIceTheLoadFollowsTheOutsideAlongAnExponentialCurve) {
     BoxSettings settings;
     settings.ice_kg = 0;

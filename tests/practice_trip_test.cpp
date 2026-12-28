@@ -75,6 +75,52 @@ TEST_F(PracticeFilesTest, Cc07KeepsEveryTripWholeAndInOneSet) {
     }
 }
 
+std::string Field(const SensorReading& reading) {
+    return reading.status == SensorStatus::kOk ? std::to_string(reading.centi_celsius) : "";
+}
+
+TEST_F(PracticeFilesTest, Cc06WritesWhatTheDeviceWouldStore) {
+    const auto summaries = WriteTrips(folder_, kSeed, kTrips);
+    const auto trips = Rows(folder_ / "simulated-trips.csv");
+    std::map<PracticeSet, SetSummary> expected;
+    int failed = 0;
+    for (const char* set : {"train", "validation", "test", "other-boxes"}) {
+        const auto rows = Rows(folder_ / ("simulated-" + std::string(set) + ".csv"));
+        for (std::size_t row = 1; row < rows.size();) {
+            const auto number = static_cast<std::uint32_t>(std::stoul(rows[row][0]));
+            const PracticePlan plan = MakePlan(kSeed, number);
+            const auto readings = RunTrip(plan, kSeed);
+            std::uint32_t lid_open = 0;
+            for (std::size_t i = 0; i < readings.size(); ++i, ++row) {
+                const PracticeReading& reading = readings[i];
+                const std::vector<std::string> fields{
+                    std::to_string(number),
+                    std::to_string(i + 1),
+                    Field(reading.load),
+                    std::to_string(static_cast<int>(reading.load.status)),
+                    Field(reading.air),
+                    std::to_string(static_cast<int>(reading.air.status)),
+                    std::to_string(static_cast<int>(reading.alarm))};
+                ASSERT_EQ(rows[row], fields);
+                failed += reading.load.status == SensorStatus::kOk ? 0 : 1;
+                lid_open += plan.LidOpen(static_cast<std::uint32_t>(i + 1)) ? 1U : 0U;
+            }
+            const auto breach = FirstBreach(readings);
+            const auto& trip = trips[number];
+            EXPECT_EQ(trip[13], std::to_string(lid_open));
+            EXPECT_EQ(trip.size() > 15 ? trip[15] : "", breach ? std::to_string(*breach) : "");
+            SetSummary& summary = expected[SetOf(number)];
+            ++summary.trips;
+            summary.early += breach && *breach <= 30 ? 1U : 0U;
+        }
+    }
+    EXPECT_GT(failed, 0);
+    for (const auto& [set, summary] : expected) {
+        EXPECT_EQ(summaries[static_cast<std::size_t>(set)].trips, summary.trips);
+        EXPECT_EQ(summaries[static_cast<std::size_t>(set)].early, summary.early);
+    }
+}
+
 TEST_F(PracticeFilesTest, WritesTheSameFilesAgainForTheSameSeed) {
     WriteTrips(folder_ / "a", kSeed, 20);
     WriteTrips(folder_ / "b", kSeed, 20);
@@ -158,7 +204,7 @@ TEST(PracticeTripTest, Cc02CoversAllProfilesPacksAndLidOpenings) {
         ++profiles[plan.profile];
         pack_weights.insert(plan.box.ice_kg);
         frozen += plan.box.ice_celsius < 0 ? 1 : 0;
-        never_opened += plan.lid_open.empty() ? 1 : 0;
+        never_opened += plan.lid_open.empty() ? 1U : 0U;
         for (const MinutePeriod& period : plan.lid_open) {
             forgotten += period.to - period.from >= 30 ? 1 : 0;
         }
@@ -237,6 +283,31 @@ TEST(PracticeTripTest, TheOutsideFollowsTheStayIndoors) {
     EXPECT_NEAR(plan.OutsideTarget(820), 5, 1e-9);
     EXPECT_DOUBLE_EQ(plan.OutsideTarget(50), 21);
     EXPECT_LT(plan.OutsideTarget(60), 16);
+}
+
+TEST(PracticeTripTest, TheAirProbeFollowsAChangeInSomeMinutes) {
+    PracticePlan plan;
+    plan.minutes = 120;
+    plan.day_mean = 5;
+    plan.indoors.push_back({{60, 120}, 21});
+    const auto readings = RunTrip(plan, kSeed);
+    EXPECT_NEAR(readings[58].air.centi_celsius, 500, 15);
+    EXPECT_LT(readings[59].air.centi_celsius, 900);
+    EXPECT_NEAR(readings[118].air.centi_celsius, 2100, 15);
+}
+
+TEST(PracticeTripTest, EachProbeHasItsOwnError) {
+    PracticePlan plan;
+    plan.minutes = 60;
+    const auto exact = RunTrip(plan, kSeed);
+    plan.load_error = 0.2;
+    plan.air_error = -0.5;
+    const auto wrong = RunTrip(plan, kSeed);
+    for (std::size_t i = 0; i < exact.size(); ++i) {
+        // Within one step of the probe, which is 0.0625 °C.
+        ASSERT_NEAR(wrong[i].load.centi_celsius - exact[i].load.centi_celsius, 20, 7);
+        ASSERT_NEAR(wrong[i].air.centi_celsius - exact[i].air.centi_celsius, -50, 7);
+    }
 }
 
 TEST(PracticeTripTest, AnOpenLidLeavesAMarkInTheReadings) {
