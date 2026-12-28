@@ -285,6 +285,66 @@
 .drawing figcaption {
   margin-top: 0.75rem;
 }
+/* The bell. Colour, fill and the text change for an alarm, and it rings while the buzzer sounds. */
+.drawing .halo,
+.drawing :is([data-alarm="off"], [data-alarm="silenced"]) .sound {
+  display: none;
+}
+.drawing [data-alarm] .halo {
+  fill: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.drawing :is([data-alarm="ringing"], [data-alarm="silenced"]) {
+  .halo {
+    display: inline;
+  }
+  .bell .shape {
+    fill: var(--danger);
+  }
+  :is(.bell .shape, .bell .line, .sound),
+  [data-name="cool-box"] :is(.soft, .line) {
+    stroke: var(--danger);
+  }
+  [data-name="cool-box"] :is(.soft, .line) {
+    stroke-width: 4;
+  }
+  [data-live="alarm"] {
+    font-size: 17px;
+    font-weight: 700;
+    fill: var(--danger);
+  }
+}
+/* One swing and one pulse a second, well below the three flashes a second that can be harmful. */
+@media (prefers-reduced-motion: no-preference) {
+  .drawing [data-alarm="ringing"] {
+    .bell {
+      transform-box: fill-box;
+      transform-origin: 50% 0;
+      animation: ring 1s ease-in-out infinite;
+    }
+    :is(.sound, .halo) {
+      animation: sound 1s ease-in-out infinite;
+    }
+  }
+}
+@keyframes ring {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15%,
+  45% {
+    transform: rotate(16deg);
+  }
+  30% {
+    transform: rotate(-16deg);
+  }
+}
+@keyframes sound {
+  50% {
+    opacity: 0.45;
+  }
+}
 @media (max-width: 64rem) {
   .drawing .wide {
     display: none;

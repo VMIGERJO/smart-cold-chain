@@ -1,4 +1,4 @@
-import { type Reading, statusText } from "../sim/types.ts";
+import { type Reading, type Signals, statusText } from "../sim/types.ts";
 
 /** Hundredths of a degree as text, such as "5.44 °C". */
 export const degrees = (hundredths: number): string => `${(hundredths / 100).toFixed(2)} °C`;
@@ -26,3 +26,9 @@ export const dateTime = (seconds: number): string =>
 
 export const count = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+
+/** How the bell in the drawing looks. It rings while the buzzer of the logger sounds. */
+export const alarmState = (signals: Signals | undefined): "off" | "ringing" | "silenced" => {
+  if (!signals?.light) return "off";
+  return signals.sound ? "ringing" : "silenced";
+};
