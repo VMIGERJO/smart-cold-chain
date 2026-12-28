@@ -1,12 +1,9 @@
-// The device side of the demo: the real probe driver and record log, on simulated hardware.
+// The device side of the demo: the real logger, on simulated hardware.
 //
 // The page starts one WebAssembly instance for each time the power comes on, and throws it away
 // when the power fails. Everything in memory is then gone, as on a real board; only the flash,
 // which lives outside this module, is left.
-#include "cold_chain/calibration_store.hpp"
-#include "cold_chain/ds18b20.hpp"
-#include "cold_chain/record_log.hpp"
-#include "cold_chain/record_sender.hpp"
+#include "cold_chain/logger.hpp"
 
 using namespace cold_chain;
 
@@ -30,13 +27,17 @@ FROM_BOARD(radio_receive) std::uint32_t radio_receive(std::uint8_t* data, std::u
 FROM_BOARD(sha256) bool sha256(const std::uint8_t* data, std::uint32_t size, std::uint8_t* out);
 FROM_BOARD(on_measured)
 void on_measured(std::uint32_t seconds, std::int32_t load, std::uint32_t load_status,
-                 std::uint32_t load_calibration, std::int32_t air, std::uint32_t air_status);
+                 std::uint32_t load_calibration, std::int32_t air, std::uint32_t air_status,
+                 std::uint32_t alarm);
 FROM_BOARD(on_record)
 void on_record(std::uint32_t sequence, std::uint32_t seconds, std::int32_t load,
                std::uint32_t load_status, std::uint32_t load_calibration, std::int32_t air,
-               std::uint32_t air_status);
+               std::uint32_t air_status, std::uint32_t alarm);
 FROM_BOARD(on_calibration_point)
 void on_calibration_point(std::uint32_t number, std::int32_t measured, std::int32_t reference);
+FROM_BOARD(on_trip)
+void on_trip(std::uint32_t number, std::uint32_t seconds, std::uint32_t profile, std::int32_t low,
+             std::int32_t high);
 }
 
 namespace {
@@ -97,7 +98,8 @@ public:
         const Reading& reading = record.reading;
         on_record(record.sequence, reading.unix_seconds, reading.load.centi_celsius,
                   static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
-                  reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status));
+                  reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status),
+                  static_cast<std::uint32_t>(reading.alarm));
     }
 };
 
@@ -107,19 +109,20 @@ bool PageSha256(const std::uint8_t* data, std::size_t size, Digest& out) {
 }
 
 struct Device {
-    // The last sector holds the calibrations.
-    Partition records{0, flash_size() - kSectorSize};
+    // The last sector holds the calibrations, and the two before it the trips.
+    Partition records{0, flash_size() - 3 * kSectorSize};
+    Partition trip_slots{flash_size() - 3 * kSectorSize, 2 * kSectorSize};
     Partition calibrations{flash_size() - kSectorSize, kSectorSize};
     BoardBus bus;
     Ds18b20 load{bus, kLoadProbe};
     Ds18b20 air{bus, kAirProbe};
     RecordLog log{records, PageSha256};
     BoardRadio radio;
-    RecordSender sender{log, radio, radio, LoraSettings{}, kDeviceId};
+    TripKeeper trips{trip_slots, log, PageSha256};
+    RecordSender sender{log, radio, radio, LoraSettings{}};
     CalibrationStore store{calibrations, PageSha256};
-    StoredCalibration calibration;
+    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store}};
     Calibration new_calibration;
-    Reading reading;
 };
 
 Device device;
@@ -128,14 +131,33 @@ Device device;
 
 extern "C" {
 
-TO_PAGE(boot) int boot() { return static_cast<int>(device.log.Mount()); }
+// Returns a TripStatus. A new device has no trip yet.
+TO_PAGE(boot) int boot() { return static_cast<int>(device.logger.Boot()); }
+
+// Starts a trip and erases the records of the last one. Returns a StartStatus.
+TO_PAGE(start_trip) int start_trip(std::uint32_t profile, std::uint32_t seconds) {
+    Trip trip;
+    trip.unix_seconds = seconds;
+    trip.clock_was_set = true;
+    trip.simulated = true;
+    trip.device_id = kDeviceId;
+    trip.profile = static_cast<Profile>(profile);
+    return static_cast<int>(device.logger.StartTrip(trip));
+}
+
+TO_PAGE(show_trip) void show_trip() {
+    const Trip& trip = device.trips.Current();
+    on_trip(trip.number, trip.unix_seconds, static_cast<std::uint32_t>(trip.profile),
+            trip.limits.low, trip.limits.high);
+}
 
 // Loads the newest calibration of the load probe from flash, and passes its points to the page.
 TO_PAGE(load_calibration) int load_calibration() {
-    const StoreStatus status = device.store.Find(kLoadProbe, device.calibration);
-    if (status == StoreStatus::kOk && device.calibration.number != kNotCalibrated) {
-        for (const CalibrationPoint& point : device.calibration.calibration.points) {
-            on_calibration_point(device.calibration.number, point.measured, point.reference);
+    const StoreStatus status = device.logger.LoadCalibration();
+    const StoredCalibration& stored = device.logger.LoadProbeCalibration();
+    if (status == StoreStatus::kOk && stored.number != kNotCalibrated) {
+        for (const CalibrationPoint& point : stored.calibration.points) {
+            on_calibration_point(stored.number, point.measured, point.reference);
         }
     }
     return static_cast<int>(status);
@@ -155,23 +177,24 @@ TO_PAGE(store_calibration) int store_calibration(std::uint32_t seconds) {
 }
 
 TO_PAGE(measure) void measure(std::uint32_t seconds) {
-    Reading& reading = device.reading;
-    reading = Reading{};
-    reading.unix_seconds = seconds;
-    reading.clock_was_set = true;
-    reading.device_id = kDeviceId;
-    MeasureTemperatures(device.load, device.air, device.bus, reading);
-    reading.load = Correct(reading.load, device.calibration);
+    const Reading& reading = device.logger.Measure(seconds, true);
     on_measured(seconds, reading.load.centi_celsius,
                 static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
-                reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status));
+                reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status),
+                static_cast<std::uint32_t>(reading.alarm));
 }
 
 // Returns 0 only when the reading is safely in flash.
-TO_PAGE(store) int store() { return static_cast<int>(device.log.Append(device.reading)); }
+TO_PAGE(store) int store() { return static_cast<int>(device.logger.Store()); }
 
 // Sends what the gateway does not have yet. Returns a SendStatus.
-TO_PAGE(send) int send() { return static_cast<int>(device.sender.Run()); }
+TO_PAGE(send) int send() { return static_cast<int>(device.logger.Send()); }
+
+// What the device does to get attention. The text is on its display.
+TO_PAGE(sound) int sound() { return device.logger.Alarms().Output().sound; }
+TO_PAGE(light) int light() { return device.logger.Alarms().Output().light; }
+TO_PAGE(display) const char* display() { return device.logger.Alarms().Output().text; }
+TO_PAGE(acknowledge) void acknowledge() { device.logger.Alarms().Acknowledge(); }
 
 TO_PAGE(read_all) int read_all() {
     PageSink sink;
