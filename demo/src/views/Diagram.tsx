@@ -4,7 +4,7 @@ import phone from "../diagram/cold-chain-phone.svg?raw";
 import wide from "../diagram/cold-chain.svg?raw";
 import type { Snapshot } from "../sim/station.ts";
 import { type Reading, SendStatus } from "../sim/types.ts";
-import { airText, count } from "./format.ts";
+import { airText, alarmState, count } from "./format.ts";
 
 const description =
   "A cool box with a load inside, a probe in the load and one in the outside air. A logger stores the temperatures and sends them by radio to a gateway. The gateway passes them to a dashboard on a laptop, which shows alarms and exports signed reports.";
@@ -49,7 +49,7 @@ export function Diagram({ state }: { state: Snapshot }): ComponentChildren {
   }, [state]);
   return (
     <figure className="panel drawing">
-      <div ref={box} dangerouslySetInnerHTML={drawing} />
+      <div ref={box} data-alarm={alarmState(state.signals)} dangerouslySetInnerHTML={drawing} />
       <figcaption className="muted small">
         The dashed part, a small AI model, is not built yet. The hardware is simulated.
       </figcaption>

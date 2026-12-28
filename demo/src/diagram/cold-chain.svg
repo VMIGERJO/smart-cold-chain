@@ -89,10 +89,14 @@
 <g data-part="alarms">
 <path class="line" d="M984 140h28"/>
 <path class="solid" d="M1024 140l-13-6v12z"/>
+<circle class="halo" cx="1064" cy="138" r="35"/>
+<g class="bell">
 <path class="shape" d="M1046 152q6-6 6-18a12 12 0 0 1 24 0q0 12 6 18z"/>
-<path class="line" d="M1059 158q5 6 10 0M1039 126q-6 8 0 18M1089 126q6 8 0 18"/>
+<path class="line" d="M1059 158q5 6 10 0"/>
+</g>
+<path class="line sound" d="M1039 126q-6 8 0 18M1089 126q6 8 0 18M1032 121q-8 14 0 28M1096 121q8 14 0 28"/>
 <text x="1064" y="190" text-anchor="middle">Alarm</text>
-<text class="small" data-live="alarm" x="1064" y="104" text-anchor="middle"></text>
+<text class="small" data-live="alarm" x="1064" y="99" text-anchor="middle"></text>
 </g>
 <g data-part="signed-export">
 <path class="line" d="M984 262h34"/>

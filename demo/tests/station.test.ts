@@ -3,6 +3,7 @@ import { checkRestart, countWrong } from "../src/sim/check.ts";
 import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
 import { Alarm, Profile, type Reading, SendStatus } from "../src/sim/types.ts";
+import { alarmState } from "../src/views/format.ts";
 import { modules, seeded } from "./modules.ts";
 
 const run = (station: Station, minutes: number): void => {
@@ -248,6 +249,18 @@ describe("trips and alarms", () => {
     expect(records[minute - 2]!.load).toBeLessThanOrEqual(800);
     station.silence();
     expect(station.snapshot.signals).toEqual({ sound: false, light: true, text: "TOO WARM" });
+  });
+
+  it("CC-10 rings the bell in the drawing until the buzzer is silenced", () => {
+    const station = new Station(modules, seeded(1));
+    expect(alarmState(station.snapshot.signals)).toBe("off");
+    station.setLidOpen(true);
+    minutesUntilAlarm(station);
+    expect(alarmState(station.snapshot.signals)).toBe("ringing");
+    station.silence();
+    expect(alarmState(station.snapshot.signals)).toBe("silenced");
+    station.cutPower();
+    expect(alarmState(station.snapshot.signals)).toBe("off");
   });
 
   it("CC-08 still gives an alarm out of reach, and after a power cut", () => {

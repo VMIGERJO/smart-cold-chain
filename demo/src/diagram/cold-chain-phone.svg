@@ -97,8 +97,12 @@
 <g data-part="alarms">
 <path class="line" d="M80 716v52"/>
 <path class="solid" d="M80 782l-6-13h12z"/>
+<circle class="halo" cx="80" cy="820" r="35"/>
+<g class="bell">
 <path class="shape" d="M62 834q6-6 6-18a12 12 0 0 1 24 0q0 12 6 18z"/>
-<path class="line" d="M75 840q5 6 10 0M55 808q-6 8 0 18M105 808q6 8 0 18"/>
+<path class="line" d="M75 840q5 6 10 0"/>
+</g>
+<path class="line sound" d="M55 808q-6 8 0 18M105 808q6 8 0 18M48 803q-8 14 0 28M112 803q8 14 0 28"/>
 <text x="80" y="870" text-anchor="middle">Alarm</text>
 <text class="small" data-live="alarm" x="80" y="889" text-anchor="middle"></text>
 </g>
