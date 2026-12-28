@@ -4,13 +4,17 @@ type Kind = "real" | "stand-in" | "planned";
 
 const kindText: Record<Kind, string> = {
   real: "Project code, runs here",
-  "stand-in": "Simulated hardware",
+  "stand-in": "Simulated",
   planned: "Not built yet",
 };
 
 /** In the order that the data flows. Change a kind when its milestone is done. */
 const parts: { name: string; text: string; kind: Kind }[] = [
-  { name: "Cool box", text: "Warms up along a simple curve", kind: "stand-in" },
+  {
+    name: "Cool box",
+    text: "A heat model with walls, a lid, ice packs and a load",
+    kind: "stand-in",
+  },
   { name: "Two probes", text: "Answer like the real sensors, and can fail", kind: "stand-in" },
   { name: "Probe driver", text: "Checks every answer before using it", kind: "real" },
   {
@@ -31,9 +35,9 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   { name: "Signed report", text: "Shows whether a reading was changed", kind: "real" },
   { name: "Dashboard", text: "Shows trips on the computer of the gateway", kind: "real" },
   {
-    name: "Heat model",
-    text: "Makes practice trips with other loads and lid openings",
-    kind: "planned",
+    name: "Practice trips",
+    text: "1,000 trips with other loads, packs and lid openings",
+    kind: "stand-in",
   },
   { name: "Prediction", text: "A small AI model that sees a limit coming", kind: "planned" },
   {

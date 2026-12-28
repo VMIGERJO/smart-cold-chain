@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 
+#include "cool_box.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_probes.hpp"
 #include "simulated_radio.hpp"
@@ -15,6 +16,7 @@ namespace {
 std::optional<SimulatedFlash> flash;
 std::optional<SimulatedProbes> probes;
 std::optional<SimulatedAir> air;
+std::optional<CoolBox> box;
 std::array<std::uint8_t, 256> transfer{};  // the page copies flash data and messages through here
 
 constexpr double kMicrosPerMinute = 60e6;
@@ -100,6 +102,21 @@ TO_PAGE(set_minute) void set_minute(std::uint32_t minute) {
 TO_PAGE(airtime_last_hour) double airtime_last_hour(int side) {
     return static_cast<double>(air->LastHour(static_cast<SimulatedAir::Side>(side)));
 }
+
+TO_PAGE(pack_box)
+void pack_box(double load_kg, double load_celsius, double ice_kg, double ice_celsius) {
+    BoxSettings settings;
+    settings.load_kg = load_kg;
+    settings.load_celsius = load_celsius;
+    settings.ice_kg = ice_kg;
+    settings.ice_celsius = ice_celsius;
+    box.emplace(settings);
+}
+TO_PAGE(box_minute) void box_minute(double outside, int lid_open) {
+    box->AdvanceMinute(outside, lid_open != 0);
+}
+TO_PAGE(box_load) double box_load() { return box->Load(); }
+TO_PAGE(box_frozen) double box_frozen() { return box->Frozen(); }
 
 TO_PAGE(set_temperatures) void set_temperatures(double load, double air) {
     probes->SetTemperature(kLoadProbe, load);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Packs } from "../src/sim/box.ts";
 import { checkRestart, countWrong } from "../src/sim/check.ts";
 import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
@@ -40,6 +41,38 @@ describe("the demo runs the compiled device code", () => {
       [0, 0],
     ]);
   });
+
+  it("keeps the box cool until the ice has melted", () => {
+    const station = new Station(modules, seeded(1));
+    expect(station.snapshot.frozen).toBe(1);
+    run(station, 300);
+    expect(station.snapshot.frozen).toBeLessThan(0.8);
+    expect(station.snapshot.signals?.light).toBe(false);
+    run(station, 700);
+    expect(station.snapshot.frozen).toBe(0);
+    expect(station.snapshot.records.at(-1)).toMatchObject({ alarm: Alarm.tooWarm });
+  });
+
+  it("gets too cold with packs straight from the freezer", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 5);
+    station.startTrip(Profile.cold, { loadKg: 1, packs: Packs.freezer });
+    expect(station.snapshot.packed).toEqual({ loadKg: 1, packs: Packs.freezer });
+    run(station, 240);
+    expect(station.snapshot.records.some((r) => r.alarm === Alarm.tooCold)).toBe(true);
+  });
+
+  it.each([Packs.none, Packs.two, Packs.four, Packs.freezer])(
+    "keeps a load at room temperature with packs %i",
+    (packs) => {
+      const station = new Station(modules, seeded(1));
+      run(station, 5);
+      station.startTrip(Profile.platelets, { loadKg: 8, packs });
+      expect(station.snapshot.frozen).toBe(0);
+      run(station, 240);
+      expect(station.snapshot.signals?.light).toBe(false);
+    },
+  );
 
   it("warms up faster with the lid open", () => {
     const closed = new Station(modules, seeded(1));

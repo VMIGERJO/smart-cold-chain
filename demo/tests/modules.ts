@@ -8,6 +8,7 @@ export const modules: Modules = {
   device: load("device"),
   gateway: load("gateway"),
   hardware: load("hardware"),
+  practice: load("practice"),
 };
 
 /** Random numbers that are the same in every run (mulberry32). */

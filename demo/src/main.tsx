@@ -7,17 +7,19 @@ import "./views/demo.css";
 import deviceUrl from "./wasm/device.wasm?url";
 import gatewayUrl from "./wasm/gateway.wasm?url";
 import hardwareUrl from "./wasm/hardware.wasm?url";
+import practiceUrl from "./wasm/practice.wasm?url";
 
 const show = (page: ComponentChild): void =>
   render(page, document.getElementById("app") ?? document.body);
 
 async function loadModules(): Promise<Modules> {
-  const [device, gateway, hardware] = await Promise.all([
+  const [device, gateway, hardware, practice] = await Promise.all([
     WebAssembly.compileStreaming(fetch(deviceUrl)),
     WebAssembly.compileStreaming(fetch(gatewayUrl)),
     WebAssembly.compileStreaming(fetch(hardwareUrl)),
+    WebAssembly.compileStreaming(fetch(practiceUrl)),
   ]);
-  return { device, gateway, hardware };
+  return { device, gateway, hardware, practice };
 }
 
 const site = "https://jordivanmigerode.be";

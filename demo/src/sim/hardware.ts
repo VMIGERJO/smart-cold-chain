@@ -1,4 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js";
+import type { Packing } from "./box.ts";
 import type {
   Alarm,
   Calibration,
@@ -30,7 +31,7 @@ const DEVICE = 0;
 const GATEWAY = 1;
 type Side = typeof DEVICE | typeof GATEWAY;
 /** Starts the C++ global objects. The compiler picks this name. */
-const INITIALIZE = "_initialize";
+export const INITIALIZE = "_initialize";
 
 interface HardwareExports {
   memory: WebAssembly.Memory;
@@ -54,6 +55,10 @@ interface HardwareExports {
   now_micros: () => number;
   set_minute: (minute: number) => void;
   airtime_last_hour: (side: Side) => number;
+  pack_box: (loadKg: number, load: number, iceKg: number, ice: number) => void;
+  box_minute: (outside: number, lidOpen: number) => void;
+  box_load: () => number;
+  box_frozen: () => number;
   set_temperatures: (load: number, air: number) => void;
   set_load_error: (at20: number, perDegree: number, perDegreeSquared: number) => void;
   set_load_plugged: (plugged: number) => void;
@@ -94,10 +99,11 @@ export interface Modules {
   device: WebAssembly.Module;
   gateway: WebAssembly.Module;
   hardware: WebAssembly.Module;
+  practice: WebAssembly.Module;
 }
 
 /** The C++ library may ask for operating system calls, such as writing an error. None are needed. */
-function systemCalls(module: WebAssembly.Module): WebAssembly.Imports {
+export function systemCalls(module: WebAssembly.Module): WebAssembly.Imports {
   const calls: Record<string, WebAssembly.ModuleImports> = {};
   for (const { module: from, name, kind } of WebAssembly.Module.imports(module)) {
     if (from === "board" || kind !== "function") continue;
@@ -128,6 +134,19 @@ export class Hardware {
   }
   restorePower(): void {
     this.#exports.restore_power();
+  }
+  /** Puts a newly packed cool box around the load probe. Weights in kg, temperatures in °C. */
+  packBox({ loadKg, load, iceKg, ice }: Packing): void {
+    this.#exports.pack_box(loadKg, load, iceKg, ice);
+  }
+  /** One minute passes in the box. Returns the real temperature of the load. */
+  boxMinute(outside: number, lidOpen: boolean): number {
+    this.#exports.box_minute(outside, Number(lidOpen));
+    return this.#exports.box_load();
+  }
+  /** The part of the ice that has not melted, from 0 to 1. */
+  get frozen(): number {
+    return this.#exports.box_frozen();
   }
   setTemperatures(load: number, air: number): void {
     this.#exports.set_temperatures(load, air);

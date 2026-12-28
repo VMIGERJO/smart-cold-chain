@@ -10,6 +10,7 @@ import { Controls } from "./Controls.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";
 import { Memory } from "./Memory.tsx";
 import { Parts } from "./Parts.tsx";
+import { PracticeTrips } from "./PracticeTrips.tsx";
 import { RadioLink } from "./RadioLink.tsx";
 import { LastReadings } from "./LastReadings.tsx";
 import { Report } from "./Report.tsx";
@@ -42,6 +43,7 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
       <RadioLink control={control} />
       <Calibration control={control} />
       <Memory state={state} />
+      <PracticeTrips modules={modules} />
       <div className="halves">
         <LastReadings trip={state.trip} records={state.records} />
         <HundredCuts modules={modules} />

@@ -6,7 +6,8 @@ The page at coldchain.jordivanmigerode.be. It runs the C++ code of this reposito
 
 - `cpp/device.cpp` compiles the real logger to WebAssembly, a format that browsers can run.
 - `cpp/gateway.cpp` does the same with the receiving end of the radio link.
-- `cpp/hardware.cpp` does the same with the flash, probe and radio simulators from `../tests`.
+- `cpp/hardware.cpp` does the same with the flash, probe and radio simulators from `../tests`, and the heat model of the cool box from `../simulation`.
+- `cpp/practice.cpp` makes the same practice trips as the program `cold_chain_practice_trips`.
 - `src/sim` connects the three. A power cut stops the device code in the middle of a write and throws that instance away, so its memory is really gone. Switching on starts a new instance, which finds only the flash.
 - The last three sectors of the simulated flash hold the trips and the calibrations, apart from the records.
 - `src/report` runs the gateway's Python files with [Pyodide](https://pyodide.org/en/stable/), in a worker beside the page. The site serves Pyodide itself, about 6 MB compressed, and a browser downloads it only when someone asks for a report.

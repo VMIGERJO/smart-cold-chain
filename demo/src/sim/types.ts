@@ -20,6 +20,13 @@ export type Alarm = (typeof Alarm)[keyof typeof Alarm];
 export const Profile = { cold: 1, redCells: 2, platelets: 3 } as const;
 export type Profile = (typeof Profile)[keyof typeof Profile];
 
+/** The same limits as FindLimits in alarm.cpp, in hundredths of a degree Celsius. */
+export const limitsOf: Record<Profile, { low: number; high: number }> = {
+  [Profile.cold]: { low: 200, high: 800 },
+  [Profile.redCells]: { low: 200, high: 600 },
+  [Profile.platelets]: { low: 2000, high: 2400 },
+};
+
 /** What was agreed at the start of a trip. The limits are in hundredths of a degree Celsius. */
 export interface Trip {
   number: number;

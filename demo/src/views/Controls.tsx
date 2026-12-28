@@ -1,4 +1,6 @@
 import type { ComponentChildren } from "preact";
+import { Packs } from "../sim/box.ts";
+import { Profile } from "../sim/types.ts";
 import { airText, loadText } from "./format.ts";
 import type { StationControl } from "./use-station.ts";
 
@@ -33,6 +35,12 @@ export function Controls({ control }: { control: StationControl }): ComponentChi
           <dt>Outside air</dt>
           <dd>{last ? airText(last) : "No power"}</dd>
         </div>
+        {state.packed.packs !== Packs.none && state.trip.profile !== Profile.platelets && (
+          <div>
+            <dt>Ice left</dt>
+            <dd>{Math.round(state.frozen * 100)}%</dd>
+          </div>
+        )}
       </dl>
       <fieldset>
         <legend>Make it harder</legend>

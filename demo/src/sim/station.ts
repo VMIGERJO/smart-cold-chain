@@ -1,4 +1,4 @@
-import { type Box, newBox, nextMinute } from "./box.ts";
+import { type Choice, FIRST_CHOICE, outsideAir, packingFor } from "./box.ts";
 import { checkRestart, countWrong, type RestartCheck } from "./check.ts";
 import { Device, Gateway, Hardware, type Modules, PowerCut } from "./hardware.ts";
 import {
@@ -54,6 +54,10 @@ export interface Snapshot {
   lostEver: number;
   /** The real load temperature at the last reading, in hundredths. Only a simulation knows it. */
   realLoad: number | undefined;
+  /** The part of the ice that has not melted, from 0 to 1. */
+  frozen: number;
+  /** What went into the box. */
+  packed: Choice;
   calibration: Calibration | undefined;
   /** The last attempt to calibrate failed, because the probe did. */
   calibrationFailed: boolean;
@@ -75,7 +79,9 @@ export class Station {
   readonly #hardware: Hardware;
   readonly #gateway: Gateway;
   #device: Device | undefined;
-  #box: Box;
+  /** The real temperatures, which only a simulation knows. */
+  #load = 0;
+  #air = 0;
   /** Minutes since the first start. The radio needs them, because its hour goes on between trips. */
   #clock = 0;
   #confirmed: Reading[] = [];
@@ -91,9 +97,9 @@ export class Station {
     const device = new Device(modules, this.#hardware);
     this.#device = device;
     device.startTrip(Profile.cold, FIRST_START);
-    this.#box = newBox(Profile.cold);
+    this.#pack(Profile.cold, FIRST_CHOICE);
     this.#state = {
-      ...this.#newTrip(device),
+      ...this.#newTrip(device, FIRST_CHOICE),
       lidOpen: false,
       unplugged: false,
       shorted: false,
@@ -105,9 +111,17 @@ export class Station {
     };
   }
 
+  #pack(profile: Profile, choice: Choice): void {
+    const packing = packingFor(profile, choice);
+    this.#hardware.packBox(packing);
+    this.#load = packing.load;
+    this.#air = outsideAir(0);
+  }
+
   /** The part of the state that starts again with every trip. */
   #newTrip(
     device: Device,
+    packed: Choice,
   ): Omit<
     Snapshot,
     | "lidOpen"
@@ -133,6 +147,8 @@ export class Station {
       outages: [],
       lastRestart: undefined,
       realLoad: undefined,
+      frozen: this.#hardware.frozen,
+      packed,
       received: 0,
       receivedWrong: 0,
       sending: SendStatus.upToDate,
@@ -155,9 +171,15 @@ export class Station {
   step(): void {
     const minute = this.#state.minute + 1;
     this.#clock++;
-    this.#box = nextMinute(this.#box, minute, this.#state.lidOpen);
+    this.#air = outsideAir(minute);
+    this.#load = this.#hardware.boxMinute(this.#air, this.#state.lidOpen);
     this.#hardware.setMinute(this.#clock);
-    this.#state = { ...this.#state, minute, airtime: this.#hardware.airtime };
+    this.#state = {
+      ...this.#state,
+      minute,
+      airtime: this.#hardware.airtime,
+      frozen: this.#hardware.frozen,
+    };
     if (!this.#device) return;
     if (!this.#state.full) this.#record(this.#device);
     // Still the same device, unless the power just failed.
@@ -165,7 +187,7 @@ export class Station {
   }
 
   #record(device: Device): void {
-    this.#hardware.setTemperatures(this.#box.load, this.#box.air);
+    this.#hardware.setTemperatures(this.#load, this.#air);
     const reading = device.measure(this.#seconds);
     try {
       device.store();
@@ -182,7 +204,7 @@ export class Station {
       records: [...this.#state.records, { ...reading, sequence: records - 1 }],
       slots: [...this.#state.slots, "record"],
       full: free === 0,
-      realLoad: Math.round(this.#box.load * 100),
+      realLoad: Math.round(this.#load * 100),
       signals: device.signals,
     };
   }
@@ -215,7 +237,7 @@ export class Station {
     if (!device) return;
     const done =
       REFERENCES.every((reference, index) => {
-        this.#hardware.setTemperatures(reference / 100, this.#box.air);
+        this.#hardware.setTemperatures(reference / 100, this.#air);
         return device.measurePoint(index, reference);
       }) && device.storeCalibration(this.#seconds);
     this.#state = {
@@ -239,16 +261,16 @@ export class Station {
   }
 
   /** Starts the next trip with a newly packed box. The device refuses if that loses records. */
-  startTrip(profile: Profile): void {
+  startTrip(profile: Profile, choice: Choice = FIRST_CHOICE): void {
     const device = this.#device;
     if (!device) return;
     if (!device.startTrip(profile, this.#seconds)) {
       this.#state = { ...this.#state, startRefused: true };
       return;
     }
-    this.#box = newBox(profile);
+    this.#pack(profile, choice);
     this.#confirmed = [];
-    this.#state = { ...this.#state, ...this.#newTrip(device), lidOpen: false };
+    this.#state = { ...this.#state, ...this.#newTrip(device, choice), lidOpen: false };
   }
 
   /** Someone presses the button on the device. */
