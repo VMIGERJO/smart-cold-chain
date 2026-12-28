@@ -1,9 +1,11 @@
-// The simulated hardware of the demo: the same flash and probe simulators that the tests use.
+// The simulated hardware of the demo: the same flash, probe and radio simulators that the tests use.
+#include <algorithm>
 #include <array>
 #include <optional>
 
 #include "simulated_flash.hpp"
 #include "simulated_probes.hpp"
+#include "simulated_radio.hpp"
 #include "test_support.hpp"
 
 #define TO_PAGE(name) __attribute__((export_name(#name), used))
@@ -12,7 +14,10 @@ namespace {
 
 std::optional<SimulatedFlash> flash;
 std::optional<SimulatedProbes> probes;
-std::array<std::uint8_t, 256> transfer{};  // the page copies flash data through here
+std::optional<SimulatedAir> air;
+std::array<std::uint8_t, 256> transfer{};  // the page copies flash data and messages through here
+
+constexpr double kMicrosPerMinute = 60e6;
 
 enum WriteResult { kFailed = 0, kDone = 1, kPowerCut = 2 };
 
@@ -32,6 +37,7 @@ extern "C" {
 TO_PAGE(create) void create(std::uint32_t sectors, std::uint32_t seed) {
     flash.emplace(sectors * cold_chain::kSectorSize, seed);
     probes.emplace(seed);
+    air.emplace(cold_chain::LoraSettings{}, seed);
     probes->Add(kLoadProbe, 0);
     probes->Add(kAirProbe, 0);
 }
@@ -64,6 +70,36 @@ TO_PAGE(bus_write) void bus_write(std::uint32_t byte) {
 }
 TO_PAGE(bus_read) std::uint32_t bus_read() { return probes->ReadByte(); }
 TO_PAGE(wait_ms) void wait_ms(std::uint32_t milliseconds) { probes->WaitMs(milliseconds); }
+
+// The side is a SimulatedAir::Side.
+TO_PAGE(radio_send) int radio_send(int side, std::uint32_t size) {
+    cold_chain::Message message;
+    if (size > message.bytes.size()) {
+        return false;
+    }
+    std::copy_n(transfer.begin(), size, message.bytes.begin());
+    message.size = size;
+    return air->Send(static_cast<SimulatedAir::Side>(side), message);
+}
+TO_PAGE(radio_receive) std::uint32_t radio_receive(int side, std::uint32_t timeout_ms) {
+    cold_chain::Message message;
+    if (!air->Receive(static_cast<SimulatedAir::Side>(side), message, timeout_ms)) {
+        return 0;
+    }
+    std::copy_n(message.bytes.begin(), message.size, transfer.begin());
+    return message.size;
+}
+TO_PAGE(set_in_reach) void set_in_reach(int in_reach) { air->SetInReach(in_reach != 0); }
+TO_PAGE(now_micros) double now_micros() { return static_cast<double>(air->NowMicros()); }
+TO_PAGE(set_minute) void set_minute(std::uint32_t minute) {
+    const double wait = minute * kMicrosPerMinute - now_micros();
+    if (wait > 0) {
+        air->Advance(static_cast<std::uint64_t>(wait));
+    }
+}
+TO_PAGE(airtime_last_hour) double airtime_last_hour(int side) {
+    return static_cast<double>(air->LastHour(static_cast<SimulatedAir::Side>(side)));
+}
 
 TO_PAGE(set_temperatures) void set_temperatures(double load, double air) {
     probes->SetTemperature(kLoadProbe, load);

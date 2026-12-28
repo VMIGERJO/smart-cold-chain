@@ -1,0 +1,105 @@
+#include "cold_chain/radio_message.hpp"
+
+#include <gtest/gtest.h>
+
+#include "test_support.hpp"
+
+using namespace cold_chain;
+
+namespace {
+
+constexpr std::uint64_t kDeviceId = 0xDE300000000001;
+
+RecordsMessage MakeRecords(std::uint32_t expected, std::uint32_t first, std::size_t count) {
+    RecordsMessage records;
+    records.device_id = kDeviceId;
+    records.expected = expected;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint32_t sequence = first + static_cast<std::uint32_t>(i);
+        records.records[i] = {sequence, MakeReading(sequence)};
+    }
+    records.count = count;
+    records.last_tag = {1, 2, 3, 4, 5, 6, 7, 8};
+    return records;
+}
+
+void ExpectSame(const RecordsMessage& a, const RecordsMessage& b) {
+    EXPECT_EQ(a.device_id, b.device_id);
+    EXPECT_EQ(a.expected, b.expected);
+    EXPECT_EQ(a.last_tag, b.last_tag);
+    ASSERT_EQ(a.count, b.count);
+    for (std::size_t i = 0; i < a.count; ++i) {
+        EXPECT_EQ(a.records[i].sequence, b.records[i].sequence);
+        EXPECT_EQ(a.records[i].reading, b.records[i].reading);
+    }
+}
+
+TEST(RadioMessage, CC06_RecordsArriveAsTheyWere) {
+    for (std::size_t count = 1; count <= kRecordsPerMessage; ++count) {
+        RecordsMessage sent = MakeRecords(70'000, 70'000, count);
+        sent.records[0].reading.load = {-1000, SensorStatus::kOk, 65535};
+        sent.records[0].reading.air = {0, SensorStatus::kNotMeasured, 3};
+        sent.records[0].reading.clock_was_set = false;
+        const Message message = Encode(sent);
+        EXPECT_EQ(message.size, 21 + 13 * count);
+        RecordsMessage received;
+        ASSERT_TRUE(Decode(message, received));
+        ExpectSame(sent, received);
+    }
+}
+
+TEST(RadioMessage, CC05_AGapTravelsWithTheHashBeforeIt) {
+    RecordsMessage sent = MakeRecords(7, 9, 10);
+    sent.previous.fill(0xAB);
+    RecordsMessage received;
+    ASSERT_TRUE(Decode(Encode(sent), received));
+    ExpectSame(sent, received);
+    EXPECT_EQ(received.previous, sent.previous);
+}
+
+TEST(RadioMessage, QuestionAndConfirmationArriveAsTheyWere) {
+    Question question;
+    ASSERT_TRUE(Decode(Encode(Question{kDeviceId}), question));
+    EXPECT_EQ(question.device_id, kDeviceId);
+
+    Confirmation confirmation;
+    ASSERT_TRUE(Decode(Encode(Confirmation{kDeviceId, 99, {9, 8, 7}}), confirmation));
+    EXPECT_EQ(confirmation.device_id, kDeviceId);
+    EXPECT_EQ(confirmation.expected, 99U);
+    EXPECT_EQ(confirmation.last_tag, (HashTag{9, 8, 7}));
+}
+
+TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {
+    const Message whole = Encode(MakeRecords(5, 5, 3));
+    for (std::size_t size = 0; size <= kMaxMessageSize; ++size) {
+        Message message = whole;
+        message.size = size;
+        RecordsMessage records;
+        const bool fits = size > 21 && (size - 21) % 13 == 0 && size <= 151;
+        EXPECT_EQ(Decode(message, records), fits) << size;
+    }
+    Question question;
+    Confirmation confirmation;
+    RecordsMessage records;
+    EXPECT_FALSE(Decode(whole, question));
+    EXPECT_FALSE(Decode(whole, confirmation));
+    EXPECT_FALSE(Decode(Encode(Question{kDeviceId}), confirmation));
+    EXPECT_FALSE(Decode(Encode(Confirmation{}), question));
+    EXPECT_FALSE(Decode(Encode(Confirmation{}), records));
+}
+
+TEST(RadioMessage, RefusesAStatusThatDoesNotExist) {
+    for (const std::uint8_t status : std::array<std::uint8_t, 3>{0x05, 0x28, 0x80}) {
+        Message message = Encode(MakeRecords(5, 5, 1));
+        message.bytes[message.size - 1] = status;
+        RecordsMessage records;
+        EXPECT_FALSE(Decode(message, records)) << int{status};
+    }
+}
+
+TEST(RadioMessage, RefusesAGapThatGoesBack) {
+    RecordsMessage records;
+    EXPECT_FALSE(Decode(Encode(MakeRecords(9, 7, 1)), records));
+}
+
+}  // namespace

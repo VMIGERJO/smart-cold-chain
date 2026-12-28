@@ -1,0 +1,57 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "cold_chain/radio.hpp"
+#include "cold_chain/record.hpp"
+
+namespace cold_chain {
+
+// The start of a record's hash. Because every hash covers the one before it, two sides with the
+// same tag hold the same records up to that point.
+using HashTag = std::array<std::uint8_t, 8>;
+
+HashTag TagOf(const Digest& hash);
+
+// How many records fit in one message without making it take longer than a second.
+inline constexpr std::size_t kRecordsPerMessage = 10;
+
+// From the device: which record do you need?
+struct Question {
+    std::uint64_t device_id = 0;
+};
+
+// From the device: consecutive records, oldest first.
+struct RecordsMessage {
+    std::uint64_t device_id = 0;
+    // The next record that the gateway was waiting for. Usually the first one in this message. If
+    // it is lower, the records between were damaged in the device and nobody can send them.
+    std::uint32_t expected = 0;
+    // The hash that the first record is linked to. Only travels along if records are missing,
+    // because otherwise the gateway already has it.
+    Digest previous{};
+    std::array<Record, kRecordsPerMessage> records;
+    std::size_t count = 0;
+    HashTag last_tag{};  // of the last record in this message
+};
+
+// From the gateway: I have everything before `expected`, and `last_tag` is of the last one.
+struct Confirmation {
+    std::uint64_t device_id = 0;
+    std::uint32_t expected = 0;
+    HashTag last_tag{};
+};
+
+Message Encode(const Question& question);
+// The records must be from this device, consecutive, and 1 to kRecordsPerMessage in number.
+Message Encode(const RecordsMessage& records);
+Message Encode(const Confirmation& confirmation);
+
+// Return false if this is not a whole message of that kind. They do not compare any hashes.
+bool Decode(const Message& message, Question& out);
+bool Decode(const Message& message, RecordsMessage& out);
+bool Decode(const Message& message, Confirmation& out);
+
+}  // namespace cold_chain

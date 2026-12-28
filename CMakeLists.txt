@@ -27,21 +27,31 @@ add_library(cold_chain_core
   ${CORE}/src/calibration.cpp
   ${CORE}/src/calibration_store.cpp
   ${CORE}/src/ds18b20.cpp
+  ${CORE}/src/duty_cycle.cpp
+  ${CORE}/src/lora.cpp
+  ${CORE}/src/radio_message.cpp
   ${CORE}/src/record.cpp
-  ${CORE}/src/record_log.cpp)
+  ${CORE}/src/record_log.cpp
+  ${CORE}/src/record_receiver.cpp
+  ${CORE}/src/record_sender.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 
 add_executable(cold_chain_tests
   tests/calibration_store_test.cpp
   tests/calibration_test.cpp
   tests/ds18b20_test.cpp
+  tests/duty_cycle_test.cpp
+  tests/lora_test.cpp
   tests/power_cut_test.cpp
+  tests/radio_link_test.cpp
+  tests/radio_message_test.cpp
   tests/record_log_test.cpp
   tests/record_test.cpp
   tests/sha256_host.cpp
   tests/simulated_flash.cpp
   tests/simulated_flash_test.cpp
-  tests/simulated_probes.cpp)
+  tests/simulated_probes.cpp
+  tests/simulated_radio.cpp)
 target_link_libraries(cold_chain_tests PRIVATE cold_chain_core GTest::gtest_main)
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)

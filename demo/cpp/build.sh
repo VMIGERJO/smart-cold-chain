@@ -21,6 +21,8 @@ flags=(-std=c++17 -Oz -flto -Wall -Wextra -Werror -sSTANDALONE_WASM --no-entry -
 mkdir -p src/wasm
 
 em++ "${flags[@]}" -fno-exceptions -fno-rtti cpp/device.cpp "$core"/src/*.cpp -o src/wasm/device.wasm
+em++ "${flags[@]}" -fno-exceptions -fno-rtti cpp/gateway.cpp "$core"/src/*.cpp -o src/wasm/gateway.wasm
 em++ "${flags[@]}" -fwasm-exceptions -I "$tests" \
-  cpp/hardware.cpp "$tests/simulated_flash.cpp" "$tests/simulated_probes.cpp" -o src/wasm/hardware.wasm
+  cpp/hardware.cpp "$tests/simulated_flash.cpp" "$tests/simulated_probes.cpp" \
+  "$tests/simulated_radio.cpp" "$core/src/lora.cpp" -o src/wasm/hardware.wasm
 ls -l src/wasm

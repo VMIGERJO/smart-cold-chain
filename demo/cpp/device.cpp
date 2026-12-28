@@ -6,6 +6,7 @@
 #include "cold_chain/calibration_store.hpp"
 #include "cold_chain/ds18b20.hpp"
 #include "cold_chain/record_log.hpp"
+#include "cold_chain/record_sender.hpp"
 
 using namespace cold_chain;
 
@@ -22,6 +23,10 @@ FROM_BOARD(bus_reset) bool bus_reset();
 FROM_BOARD(bus_write) void bus_write(std::uint32_t byte);
 FROM_BOARD(bus_read) std::uint32_t bus_read();
 FROM_BOARD(wait_ms) void wait_ms(std::uint32_t milliseconds);
+FROM_BOARD(now_micros) double now_micros();
+FROM_BOARD(radio_send) bool radio_send(const std::uint8_t* data, std::uint32_t size);
+// Returns the size of the message, or 0 if none arrived in time.
+FROM_BOARD(radio_receive) std::uint32_t radio_receive(std::uint8_t* data, std::uint32_t timeout_ms);
 FROM_BOARD(sha256) bool sha256(const std::uint8_t* data, std::uint32_t size, std::uint8_t* out);
 FROM_BOARD(on_measured)
 void on_measured(std::uint32_t seconds, std::int32_t load, std::uint32_t load_status,
@@ -74,6 +79,18 @@ public:
     void WaitMs(std::uint32_t milliseconds) override { wait_ms(milliseconds); }
 };
 
+class BoardRadio : public Radio, public Clock {
+public:
+    bool Send(const Message& message) override {
+        return radio_send(message.bytes.data(), message.size);
+    }
+    bool Receive(Message& message, std::uint32_t timeout_ms) override {
+        message.size = radio_receive(message.bytes.data(), timeout_ms);
+        return message.size > 0;
+    }
+    std::uint64_t NowMicros() override { return static_cast<std::uint64_t>(now_micros()); }
+};
+
 class PageSink : public RecordSink {
 public:
     void OnRecord(const Record& record) override {
@@ -97,6 +114,8 @@ struct Device {
     Ds18b20 load{bus, kLoadProbe};
     Ds18b20 air{bus, kAirProbe};
     RecordLog log{records, PageSha256};
+    BoardRadio radio;
+    RecordSender sender{log, radio, radio, LoraSettings{}, kDeviceId};
     CalibrationStore store{calibrations, PageSha256};
     StoredCalibration calibration;
     Calibration new_calibration;
@@ -150,6 +169,9 @@ TO_PAGE(measure) void measure(std::uint32_t seconds) {
 
 // Returns 0 only when the reading is safely in flash.
 TO_PAGE(store) int store() { return static_cast<int>(device.log.Append(device.reading)); }
+
+// Sends what the gateway does not have yet. Returns a SendStatus.
+TO_PAGE(send) int send() { return static_cast<int>(device.sender.Run()); }
 
 TO_PAGE(read_all) int read_all() {
     PageSink sink;

@@ -1,0 +1,62 @@
+#pragma once
+
+#include <cstdint>
+
+#include "cold_chain/duty_cycle.hpp"
+#include "cold_chain/lora.hpp"
+#include "cold_chain/radio.hpp"
+#include "cold_chain/radio_message.hpp"
+#include "cold_chain/record_log.hpp"
+
+namespace cold_chain {
+
+enum class SendStatus {
+    kUpToDate,      // the gateway has every record
+    kNoAnswer,      // out of reach, or the message or its answer was lost
+    kNoAirtime,     // the rest must wait, to stay within the duty cycle
+    kDisagrees,     // the gateway has other records than this log; nothing was sent
+    kRadioError,
+    kLogError,
+};
+
+// The device's side of the radio link: store and forward (CC-05).
+//
+// Records stay in the log, and the sender only remembers how far the gateway is. It asks for that
+// after every start and after every lost message, so forgetting it does no harm.
+class RecordSender {
+public:
+    // The references must outlive the sender.
+    RecordSender(RecordLog& log, Radio& radio, Clock& clock, const LoraSettings& lora,
+                 std::uint64_t device_id)
+        : log_(log),
+          radio_(radio),
+          clock_(clock),
+          lora_(lora),
+          device_id_(device_id),
+          duty_cycle_(kDutyCyclePermille, clock.NowMicros()) {}
+
+    // Sends what the gateway does not have yet, as far as the duty cycle allows. Call it after each
+    // new record. A second call for the same record is safe.
+    SendStatus Run();
+
+    // The gateway has confirmed all records before this one. Zero after a start, until it answers.
+    std::uint32_t ConfirmedUpTo() const { return confirmed_.next_sequence; }
+
+private:
+    // Sends one message and handles the answer. Returns kUpToDate if an answer came.
+    SendStatus Exchange(const Message& message);
+    // Moves `confirmed_` to where the gateway says it is.
+    SendStatus Follow(const Confirmation& confirmation);
+    LogStatus Collect(RecordsMessage& out);
+
+    RecordLog& log_;
+    Radio& radio_;
+    Clock& clock_;
+    LoraSettings lora_;
+    std::uint64_t device_id_;
+    DutyCycle duty_cycle_;
+    LogCursor confirmed_;
+    bool gateway_known_ = false;
+};
+
+}  // namespace cold_chain

@@ -89,6 +89,39 @@ LogStatus RecordLog::Scan(State& state, RecordSink* sink) {
     return LogStatus::kOk;
 }
 
+LogStatus RecordLog::ReadNext(LogCursor& cursor, LinkedRecord& out, bool& found) {
+    found = false;
+    if (!mounted_) {
+        return LogStatus::kNotMounted;
+    }
+    Digest slot_before = cursor.last_hash;
+    for (std::size_t slot = cursor.next_slot; slot < state_.next_slot; ++slot) {
+        RecordBytes bytes{};
+        if (!flash_.Read(slot * kRecordSize, bytes.data(), bytes.size())) {
+            return LogStatus::kFlashError;
+        }
+        if (IsBlank(bytes)) {
+            continue;
+        }
+        const Digest stored = StoredHash(bytes);
+        // The same rule as in Scan.
+        for (const Digest& previous : {cursor.last_hash, slot_before}) {
+            Digest hash{};
+            if (!ComputeHash(bytes, previous, sha256_, hash)) {
+                return LogStatus::kHashError;
+            }
+            if (hash == stored && DecodeRecord(bytes, out.record)) {
+                out.previous = previous;
+                cursor = {slot + 1, out.record.sequence + 1, stored};
+                found = true;
+                return LogStatus::kOk;
+            }
+        }
+        slot_before = stored;
+    }
+    return LogStatus::kOk;
+}
+
 LogStatus RecordLog::Append(const Reading& reading) {
     if (!mounted_) {
         return LogStatus::kNotMounted;
