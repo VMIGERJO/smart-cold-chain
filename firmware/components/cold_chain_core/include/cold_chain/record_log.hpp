@@ -1,0 +1,78 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "cold_chain/flash_device.hpp"
+#include "cold_chain/record.hpp"
+
+namespace cold_chain {
+
+enum class LogStatus {
+    kOk,
+    kNotMounted,
+    kFull,
+    kFlashError,
+    kHashError,
+    kNotVerified,  // the record did not read back as written
+};
+
+struct LogSummary {
+    std::uint32_t records = 0;
+    std::uint32_t torn_slots = 0;     // writes that never finished
+    std::uint32_t damaged_slots = 0;  // stored records that changed afterwards
+};
+
+class RecordSink {
+public:
+    RecordSink() = default;
+    virtual ~RecordSink() = default;
+    RecordSink(const RecordSink&) = delete;
+    RecordSink& operator=(const RecordSink&) = delete;
+
+    virtual void OnRecord(const Record& record) = 0;
+};
+
+// An append-only log of temperature records in flash (CC-05, CC-06).
+//
+// Once Append returns kOk, a power cut cannot lose or change that record. A full log refuses new
+// records and never overwrites old ones; only EraseAll removes them.
+class RecordLog {
+public:
+    // `flash` must outlive the log.
+    RecordLog(FlashDevice& flash, Sha256 sha256) : flash_(flash), sha256_(sha256) {}
+
+    // Finds the end of the log. Call after every start, before anything else.
+    LogStatus Mount();
+
+    // After kFlashError or kNotVerified, call Mount before appending again. The reading may or may
+    // not have been stored; appending it a second time is safe.
+    LogStatus Append(const Reading& reading);
+
+    // Passes every intact record to `sink`, oldest first.
+    LogStatus ForEach(RecordSink& sink);
+
+    // Removes all records. After a power cut during this call, the oldest records may remain.
+    LogStatus EraseAll();
+
+    LogSummary Summary() const { return state_.summary; }
+    std::size_t CapacitySlots() const { return flash_.Size() / kRecordSize; }
+    std::size_t FreeSlots() const { return CapacitySlots() - state_.next_slot; }
+
+private:
+    struct State {
+        std::size_t next_slot = 0;
+        std::uint32_t next_sequence = 0;
+        Digest last_hash{};  // all zero before the first record
+        LogSummary summary;
+    };
+
+    LogStatus Scan(State& state, RecordSink* sink);
+
+    FlashDevice& flash_;
+    Sha256 sha256_;
+    State state_;
+    bool mounted_ = false;
+};
+
+}  // namespace cold_chain

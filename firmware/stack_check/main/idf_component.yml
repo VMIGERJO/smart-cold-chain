@@ -1,0 +1,4 @@
+dependencies:
+  idf: "~6.0.0"
+  jgromes/radiolib: "8.0.0"
+  espressif/esp-tflite-micro: "1.4.4"

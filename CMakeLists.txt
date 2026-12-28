@@ -1,0 +1,44 @@
+# Builds the device logic and its tests for a laptop. The firmware has its own ESP-IDF build.
+cmake_minimum_required(VERSION 3.24)
+project(cold_chain_host LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(COLD_CHAIN_SANITIZE "Stop on memory errors and undefined behaviour" ON)
+if(COLD_CHAIN_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+include(FetchContent)
+FetchContent_Declare(googletest
+  URL https://github.com/google/googletest/releases/download/v1.18.0/googletest-1.18.0.tar.gz
+  URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
+  SYSTEM)
+set(INSTALL_GTEST OFF)
+FetchContent_MakeAvailable(googletest)
+
+add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
+
+set(CORE firmware/components/cold_chain_core)
+add_library(cold_chain_core ${CORE}/src/record.cpp ${CORE}/src/record_log.cpp)
+target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
+
+add_executable(cold_chain_tests
+  tests/power_cut_test.cpp
+  tests/record_log_test.cpp
+  tests/record_test.cpp
+  tests/sha256_host.cpp
+  tests/simulated_flash.cpp
+  tests/simulated_flash_test.cpp)
+target_link_libraries(cold_chain_tests PRIVATE cold_chain_core GTest::gtest_main)
+if(NOT APPLE)
+  find_package(OpenSSL REQUIRED)
+  target_link_libraries(cold_chain_tests PRIVATE OpenSSL::Crypto)
+endif()
+
+enable_testing()
+include(GoogleTest)
+gtest_discover_tests(cold_chain_tests)

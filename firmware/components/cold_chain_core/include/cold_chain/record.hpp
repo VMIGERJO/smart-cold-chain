@@ -1,0 +1,70 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace cold_chain {
+
+using Digest = std::array<std::uint8_t, 32>;
+
+// Computes SHA-256. Returns false if the crypto library fails. The platform supplies it:
+// this code never contains its own hash function.
+using Sha256 = bool (*)(const std::uint8_t* data, std::size_t size, Digest& out);
+
+// Stored in flash: add values, never renumber them.
+enum class SensorStatus : std::uint8_t {
+    kOk = 0,
+    kMissing = 1,
+    kOutOfRange = 2,
+    kChecksumError = 3,
+};
+
+struct SensorReading {
+    // Hundredths of a degree Celsius, so 4.25 °C is 425. Meaningful only when status is kOk.
+    std::int16_t centi_celsius = 0;
+    SensorStatus status = SensorStatus::kMissing;
+
+    bool operator==(const SensorReading& other) const {
+        return centi_celsius == other.centi_celsius && status == other.status;
+    }
+};
+
+// What the device measured at one moment (CC-06).
+struct Reading {
+    std::uint32_t unix_seconds = 0;
+    bool clock_was_set = false;  // false: unix_seconds counts from power-on instead
+    std::uint64_t device_id = 0;
+    SensorReading load;
+    SensorReading air;
+
+    bool operator==(const Reading& other) const {
+        return unix_seconds == other.unix_seconds && clock_was_set == other.clock_was_set &&
+               device_id == other.device_id && load == other.load && air == other.air;
+    }
+};
+
+struct Record {
+    std::uint32_t sequence = 0;
+    Reading reading;
+};
+
+// 64 bytes: 32 of data and 32 of hash. A multiple of 32, because encrypted ESP32-S3 flash is
+// written in blocks of 32 bytes.
+inline constexpr std::size_t kRecordSize = 64;
+inline constexpr std::size_t kHashOffset = 32;
+using RecordBytes = std::array<std::uint8_t, kRecordSize>;
+
+// The hash covers the previous record's hash and this record's data, so changing one stored
+// record breaks the link to the next.
+bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, RecordBytes& out);
+
+// The hash as stored, without checking it.
+Digest StoredHash(const RecordBytes& bytes);
+
+bool ComputeHash(const RecordBytes& bytes, const Digest& previous, Sha256 sha256, Digest& out);
+
+// Returns false if the bytes are not a record of a version this code knows. Does not check the hash.
+bool DecodeRecord(const RecordBytes& bytes, Record& out);
+
+}  // namespace cold_chain

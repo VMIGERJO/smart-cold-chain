@@ -1,0 +1,39 @@
+name: check
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libssl-dev
+      - run: cmake -G Ninja -S . -B build
+      - run: cmake --build build
+      - run: ctest --test-dir build -j 4 --output-on-failure
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IDF_VERSION: v6.0.3
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ESP-IDF
+        run: |
+          git clone --quiet --depth 1 --recursive --shallow-submodules --branch "$IDF_VERSION" \
+            https://github.com/espressif/esp-idf.git "$HOME/esp-idf"
+          "$HOME/esp-idf/install.sh" esp32s3
+      - name: Disk space used by ESP-IDF
+        run: du -sh "$HOME/esp-idf" "$HOME/.espressif"
+      - name: Build
+        run: |
+          . "$HOME/esp-idf/export.sh"
+          for app in logger stack_check; do
+            idf.py -C "firmware/$app" build
+            idf.py -C "firmware/$app" size
+          done
