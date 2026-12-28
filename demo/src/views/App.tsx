@@ -1,6 +1,7 @@
+import { Title } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import type { Modules } from "../sim/hardware.ts";
-import { Banner } from "./Banner.tsx";
+import { StatusBanner } from "./StatusBanner.tsx";
 import { Chart } from "./Chart.tsx";
 import { Controls } from "./Controls.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";
@@ -14,15 +15,12 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
   const { state } = control;
   return (
     <>
-      <div className="title">
-        <h1>Smart cold chain</h1>
-        <p>
-          A small logger in a cool box stores the temperature every minute. Here its C++ code
-          runs in your browser, with a simulated cool box, probes and memory chip. An hour takes
-          15 seconds.
-        </p>
-      </div>
-      <Banner control={control} />
+      <Title title="Smart cold chain">
+        A small logger in a cool box stores the temperature every minute. Here its C++ code runs
+        in your browser, with a simulated cool box, probes and memory chip. An hour takes 15
+        seconds.
+      </Title>
+      <StatusBanner control={control} />
       <div className="split">
         <Controls control={control} />
         <Chart state={state} />

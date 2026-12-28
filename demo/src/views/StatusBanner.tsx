@@ -1,3 +1,4 @@
+import { Banner } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import type { Restart, Snapshot } from "../sim/station.ts";
 import { count } from "./format.ts";
@@ -47,15 +48,11 @@ function message(state: Snapshot): { title: string; text: string; attention: boo
   };
 }
 
-export function Banner({ control }: { control: StationControl }): ComponentChildren {
+export function StatusBanner({ control }: { control: StationControl }): ComponentChildren {
   const { state, act, startOver } = control;
   const { title, text, attention } = message(state);
   return (
-    <section className={attention ? "banner attention" : "banner"} aria-label="Status">
-      <div aria-live="polite">
-        <h2>{title}</h2>
-        <p>{text}</p>
-      </div>
+    <Banner title={title} text={text} attention={attention} live>
       {state.powered && state.full && (
         <button type="button" onClick={startOver}>
           Start over
@@ -71,6 +68,6 @@ export function Banner({ control }: { control: StationControl }): ComponentChild
           Switch it on
         </button>
       )}
-    </section>
+    </Banner>
   );
 }

@@ -1,7 +1,7 @@
-import { type ComponentChild, render } from "preact";
+import { Frame, Title } from "@vmigerjo/ui-kit";
+import "@vmigerjo/ui-kit/style.css";
+import { type ComponentChild, type ComponentChildren, render } from "preact";
 import type { Modules } from "./sim/hardware.ts";
-import { Frame } from "./ui/Frame.tsx";
-import "./ui/style.css";
 import { App } from "./views/App.tsx";
 import "./views/demo.css";
 import deviceUrl from "./wasm/device.wasm?url";
@@ -18,23 +18,40 @@ async function loadModules(): Promise<Modules> {
   return { device, hardware };
 }
 
+const site = "https://jordivanmigerode.be";
+
+function Page({ children }: { children: ComponentChildren }): ComponentChildren {
+  return (
+    <Frame
+      name="Jordi Van Migerode"
+      home={`${site}/`}
+      links={[{ href: `${site}/portfolio/`, label: "Portfolio" }]}
+      footer={
+        <>
+          <span>A demonstration with invented data.</span>
+          <span>No cookies and no tracking.</span>
+        </>
+      }
+    >
+      {children}
+    </Frame>
+  );
+}
+
 try {
   const modules = await loadModules();
   show(
-    <Frame>
+    <Page>
       <App modules={modules} />
-    </Frame>,
+    </Page>,
   );
 } catch (error) {
   console.error(error);
   show(
-    <Frame>
-      <div className="title">
-        <h1>The demo could not start</h1>
-        <p>
-          Your browser could not load the simulation. Reload the page, or try a newer browser.
-        </p>
-      </div>
-    </Frame>,
+    <Page>
+      <Title title="The demo could not start">
+        Your browser could not load the simulation. Reload the page, or try a newer browser.
+      </Title>
+    </Page>,
   );
 }

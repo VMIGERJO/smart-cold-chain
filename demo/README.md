@@ -8,7 +8,7 @@ The page at coldchain.jordivanmigerode.be. It runs the C++ code of this reposito
 - `cpp/hardware.cpp` does the same with the flash and probe simulators from `../tests`.
 - `src/sim` connects the two. A power cut stops the device code in the middle of a write and throws that instance away, so its memory is really gone. Switching on starts a new instance, which finds only the flash.
 - `src/sim/check.ts` keeps its own list of confirmed readings, and compares it with what the device reads back after each cut.
-- `src/views` is the page, in Preact. `src/ui` holds the general look, copied from the personal-website repository until there is a shared package.
+- `src/views` is the page, in Preact. The general look comes from the [ui-kit](https://github.com/VMIGERJO/ui-kit) package.
 
 SHA-256 comes from the `@noble/hashes` library. The memory is 64 KB instead of 4 MB, so a visitor can see it fill.
 
