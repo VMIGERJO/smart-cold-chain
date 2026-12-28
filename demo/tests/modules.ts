@@ -4,7 +4,11 @@ import type { Modules } from "../src/sim/hardware.ts";
 const load = (name: string): WebAssembly.Module =>
   new WebAssembly.Module(readFileSync(new URL(`../src/wasm/${name}.wasm`, import.meta.url)));
 
-export const modules: Modules = { device: load("device"), hardware: load("hardware") };
+export const modules: Modules = {
+  device: load("device"),
+  gateway: load("gateway"),
+  hardware: load("hardware"),
+};
 
 /** Random numbers that are the same in every run (mulberry32). */
 export function seeded(seed: number): () => number {

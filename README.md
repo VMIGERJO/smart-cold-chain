@@ -2,15 +2,17 @@
 
 A battery-powered sensor that travels with blood, vaccines or medicines, stores every reading and warns before a temperature limit is broken.
 
-Status: milestones M1 and M2 are done in simulation: two simulated probes, a log that survives power cuts, and a three-point calibration. Nothing has run on a real board yet.
+Status: milestones M1 to M3 are done in simulation: two simulated probes, a log that survives power cuts, a three-point calibration, and a radio link that catches up after an outage. Nothing has run on a real board yet.
 
 Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the browser, on simulated hardware.
 
 - [Design of the record log](docs/record-log.md)
 - [Design of the temperature probes](docs/temperature-probes.md)
 - [Design of the calibration](docs/calibration.md)
+- [Design of the radio link](docs/radio-link.md)
 - [M1 test report](docs/test-report-m1.md)
 - [M2 test report](docs/test-report-m2.md)
+- [M3 test report](docs/test-report-m3.md)
 
 ## Milestones
 
@@ -18,7 +20,7 @@ These need no hardware. Mocks, which are software stand-ins, replace the parts, 
 
 - [x] M1: Read two simulated sensors, with faults, and log to simulated flash; survive 100 random power cuts
 - [x] M2: Three-point calibration calculated and stored, tested with invented reference readings
-- [ ] M3: Simulated radio with store-and-forward; no gaps after a one-hour outage, airtime within the duty cycle
+- [x] M3: Simulated radio with store-and-forward; no gaps after a one-hour outage, airtime within the duty cycle
 - [ ] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
 - [ ] M5: Practice runs from a heat model, with different loads, ice packs and lid openings
 - [ ] M6: AI model trained on simulated runs and compared with a straight-line trend; the alarm still works when the model fails
@@ -44,7 +46,7 @@ These come last, after all milestones. Until its gate is passed, a result that d
 | `firmware/components/esp_platform` | The parts of that logic that need the ESP32: flash and SHA-256 |
 | `firmware/logger` | The M1 program for the board |
 | `firmware/stack_check` | Checks that ESP-IDF, RadioLib and LiteRT build together. Not for a board |
-| `tests` | Tests for a laptop, with simulated flash and probes |
+| `tests` | Tests for a laptop, with simulated flash, probes and radio |
 | `demo` | The live demo: this code compiled for a browser. See [its README](demo/README.md) |
 
 ## Run the tests

@@ -16,6 +16,16 @@ const same = (a: Reading, b: Reading): boolean =>
   a.air === b.air &&
   a.airStatus === b.airStatus;
 
+/** Readings that the gateway has, but not as the device stored them. Must be 0. */
+export const countWrong = (
+  confirmed: readonly Reading[],
+  received: readonly StoredRecord[],
+): number =>
+  received.filter((record, index) => {
+    const reading = confirmed[index];
+    return !reading || record.sequence !== index || !same(reading, record);
+  }).length;
+
 /** Compares what was confirmed before a power cut with what the device reads back after it. */
 export function checkRestart(
   confirmed: readonly Reading[],

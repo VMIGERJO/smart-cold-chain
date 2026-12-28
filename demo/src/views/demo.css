@@ -10,6 +10,7 @@
 }
 .controls,
 .calibration,
+.radio,
 .memory,
 .readings,
 .hundred,
@@ -135,6 +136,9 @@
 .legend .record::before {
   background: var(--data);
 }
+.legend .waiting::before {
+  border: 2px solid var(--data);
+}
 .legend .free::before {
   background: var(--inset);
 }
@@ -152,6 +156,11 @@
 }
 .memory .record {
   fill: var(--data);
+}
+.memory .waiting {
+  fill: none;
+  stroke: var(--data);
+  stroke-width: 2;
 }
 .memory .free {
   fill: var(--inset);

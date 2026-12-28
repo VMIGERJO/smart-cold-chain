@@ -24,7 +24,9 @@ const parts: { name: string; text: string; kind: Kind }[] = [
     text: "Corrects the load probe with three reference points",
     kind: "real",
   },
-  { name: "Radio", text: "Sends readings, and catches up after an outage", kind: "planned" },
+  { name: "Radio link", text: "Sends readings, and catches up after an outage", kind: "real" },
+  { name: "Radio", text: "Takes as long as a real one, and can lose reach", kind: "stand-in" },
+  { name: "Gateway", text: "Checks that every reading arrives unchanged", kind: "real" },
   {
     name: "Alarms and dashboard",
     text: "Warn at a limit, and export a signed report",

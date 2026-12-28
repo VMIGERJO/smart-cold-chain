@@ -29,8 +29,9 @@ function crosses(slots: readonly number[]): string {
 }
 
 export function Memory({ state }: { state: Snapshot }): ComponentChildren {
-  const { slots, capacity } = state;
+  const { slots, capacity, received } = state;
   const having = (kind: Slot): number[] => slots.flatMap((s, i) => (s === kind ? [i] : []));
+  const stored = having("record");
   const torn = having("torn");
   const free = Array.from({ length: capacity - slots.length }, (_, i) => slots.length + i);
   const height = Math.ceil(capacity / COLUMNS) * CELL;
@@ -47,11 +48,13 @@ export function Memory({ state }: { state: Snapshot }): ComponentChildren {
         aria-label="Map of the memory"
       >
         <path className="free" d={squares(free, 1)} />
-        <path className="record" d={squares(having("record"), 1)} />
+        <path className="record" d={squares(stored.slice(0, received), 1)} />
+        <path className="waiting" d={squares(stored.slice(received), 2)} />
         <path className="torn" d={crosses(torn)} />
       </svg>
       <ul className="legend">
-        <li className="record">{count(slots.length - torn.length, "record")}</li>
+        <li className="record">{count(received, "record")} sent</li>
+        <li className="waiting">{stored.length - received} waiting to be sent</li>
         <li className="torn">
           {count(torn.length, "half-written, skipped", "half-written, skipped")}
         </li>

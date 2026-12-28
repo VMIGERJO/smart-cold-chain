@@ -44,6 +44,6 @@ Because each hash includes the one before, changing a record breaks the link to 
 
 ## Known limits
 
-- If the very last record is damaged after it was stored, it looks the same as an unfinished write and is counted as torn. Sending the latest hash by radio (M3) would show the difference.
+- If the very last record is damaged after it was stored, it looks the same as an unfinished write and is counted as torn. If the record was already sent, the [radio link](radio-link.md) shows the difference.
 - The hashes detect accidents and simple edits. Someone who can rewrite the whole flash can also calculate new hashes. The signed export (M4) has to cover that.
 - `Mount` reads the whole partition. How long that takes on the chip, and what it costs in battery at every wake-up, is not measured.

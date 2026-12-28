@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkRestart } from "../src/sim/check.ts";
+import { checkRestart, countWrong } from "../src/sim/check.ts";
 import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
-import type { Reading } from "../src/sim/types.ts";
+import { type Reading, SendStatus } from "../src/sim/types.ts";
 import { modules, seeded } from "./modules.ts";
 
 const run = (station: Station, minutes: number): void => {
@@ -162,6 +162,72 @@ describe("power cuts", () => {
   });
 });
 
+describe("radio link", () => {
+  it("CC-05 sends every reading in the minute it was stored", () => {
+    const station = new Station(modules, seeded(1));
+    for (let minute = 1; minute <= 120; minute++) {
+      station.step();
+      expect(station.snapshot).toMatchObject({ received: minute, receivedWrong: 0 });
+    }
+    expect(station.snapshot.airtime).toBeGreaterThan(5);
+    expect(station.snapshot.airtime).toBeLessThan(36);
+  });
+
+  it("CC-05 CC-09 leaves no gap after an hour out of reach", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 60);
+    station.setOutOfReach(true);
+    run(station, 60);
+    expect(station.snapshot).toMatchObject({ received: 60, sending: SendStatus.noAnswer });
+    station.setOutOfReach(false);
+    run(station, 1);
+    expect(station.snapshot).toMatchObject({ received: 121, receivedWrong: 0 });
+    expect(station.snapshot.records).toHaveLength(121);
+  });
+
+  it("CC-09 spreads out what waits after a long outage", () => {
+    const station = new Station(modules, seeded(1));
+    station.setOutOfReach(true);
+    run(station, 600);
+    station.setOutOfReach(false);
+    run(station, 1);
+    expect(station.snapshot.sending).toBe(SendStatus.noAirtime);
+    expect(station.snapshot.received).toBeLessThan(200);
+    for (let minute = 0; minute < 200; minute++) {
+      station.step();
+      expect(station.snapshot.airtime).toBeLessThanOrEqual(36);
+    }
+    expect(station.snapshot).toMatchObject({ received: 801, receivedWrong: 0 });
+  });
+
+  it("CC-05 catches up after a power cut out of reach", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const station = new Station(modules, seeded(seed));
+      run(station, 10);
+      station.setOutOfReach(true);
+      run(station, 10);
+      station.cutPower();
+      run(station, 5);
+      station.switchOn();
+      station.setOutOfReach(false);
+      run(station, 10);
+      const { received, receivedWrong, records } = station.snapshot;
+      expect(received).toBe(records.length);
+      expect(receivedWrong).toBe(0);
+    }
+  });
+
+  it("CC-05 sends the rest when the memory is full", () => {
+    const station = new Station(modules, seeded(1));
+    station.setOutOfReach(true);
+    run(station, 1100);
+    expect(station.snapshot).toMatchObject({ full: true, received: 0 });
+    station.setOutOfReach(false);
+    run(station, 400);
+    expect(station.snapshot).toMatchObject({ received: 1024, receivedWrong: 0 });
+  });
+});
+
 describe("the check itself", () => {
   const reading = (n: number): Reading => ({
     seconds: n,
@@ -181,6 +247,14 @@ describe("the check itself", () => {
     expect(checkRestart(confirmed, [record(0), record(1)], undefined).lost).toBe(1);
     const changed = [record(0), { ...record(1), load: 99 }, record(2)];
     expect(checkRestart(confirmed, changed, undefined).lost).toBe(1);
+  });
+
+  it("counts what the gateway has wrong", () => {
+    const confirmed = [reading(0), reading(1)];
+    expect(countWrong(confirmed, [record(0)])).toBe(0);
+    expect(countWrong(confirmed, [record(0), { ...record(1), load: 99 }])).toBe(1);
+    expect(countWrong(confirmed, [record(1)])).toBe(1);
+    expect(countWrong(confirmed, [record(0), record(1), record(2)])).toBe(1);
   });
 
   it("refuses a record that nobody wrote", () => {

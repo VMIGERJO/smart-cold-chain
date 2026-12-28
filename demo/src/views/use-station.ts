@@ -25,7 +25,8 @@ export function useStation(modules: Modules): StationControl {
   const [station, setStation] = useState(() => start(modules));
   const [state, setState] = useState(station.snapshot);
   const [running, setRunning] = useState(true);
-  const ticking = running && !state.full;
+  // With a full memory there may still be readings to send.
+  const ticking = running && !(state.full && state.received === state.records.length);
 
   useEffect(() => {
     if (!ticking) return;

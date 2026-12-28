@@ -19,7 +19,7 @@ bool SimulatedAir::Send(Side from, const cold_chain::Message& message) {
     }
     cold_chain::Message copy = message;
     if (Happens(corruption_)) {
-        for (std::uint32_t flips = 1 + random_() % 3; flips > 0; --flips) {
+        for (auto flips = 1 + random_() % 3; flips > 0; --flips) {
             const std::size_t bit = random_() % (copy.size * 8);
             copy.bytes[bit / 8] = static_cast<std::uint8_t>(copy.bytes[bit / 8] ^ (1U << bit % 8));
         }

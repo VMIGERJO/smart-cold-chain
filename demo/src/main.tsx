@@ -5,17 +5,19 @@ import type { Modules } from "./sim/hardware.ts";
 import { App } from "./views/App.tsx";
 import "./views/demo.css";
 import deviceUrl from "./wasm/device.wasm?url";
+import gatewayUrl from "./wasm/gateway.wasm?url";
 import hardwareUrl from "./wasm/hardware.wasm?url";
 
 const show = (page: ComponentChild): void =>
   render(page, document.getElementById("app") ?? document.body);
 
 async function loadModules(): Promise<Modules> {
-  const [device, hardware] = await Promise.all([
+  const [device, gateway, hardware] = await Promise.all([
     WebAssembly.compileStreaming(fetch(deviceUrl)),
+    WebAssembly.compileStreaming(fetch(gatewayUrl)),
     WebAssembly.compileStreaming(fetch(hardwareUrl)),
   ]);
-  return { device, hardware };
+  return { device, gateway, hardware };
 }
 
 const site = "https://jordivanmigerode.be";

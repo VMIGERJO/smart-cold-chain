@@ -3,6 +3,7 @@ import type {
   Calibration,
   CalibrationPoint,
   Reading,
+  SendStatus,
   SensorStatus,
   StoredRecord,
 } from "./types.ts";
@@ -11,6 +12,10 @@ import type {
 export class PowerCut extends Error {}
 
 const POWER_CUT = 2;
+/** The same numbers as SimulatedAir::Side in simulated_radio.hpp. */
+const DEVICE = 0;
+const GATEWAY = 1;
+type Side = typeof DEVICE | typeof GATEWAY;
 /** Starts the C++ global objects. The compiler picks this name. */
 const INITIALIZE = "_initialize";
 
@@ -30,6 +35,12 @@ interface HardwareExports {
   bus_write: (byte: number) => void;
   bus_read: () => number;
   wait_ms: (milliseconds: number) => void;
+  radio_send: (side: Side, size: number) => number;
+  radio_receive: (side: Side, timeoutMs: number) => number;
+  set_in_reach: (inReach: number) => void;
+  now_micros: () => number;
+  set_minute: (minute: number) => void;
+  airtime_last_hour: (side: Side) => number;
   set_temperatures: (load: number, air: number) => void;
   set_load_error: (at20: number, perDegree: number, perDegreeSquared: number) => void;
   set_load_plugged: (plugged: number) => void;
@@ -45,6 +56,7 @@ interface DeviceExports {
   store_calibration: (seconds: number) => number;
   measure: (seconds: number) => void;
   store: () => number;
+  send: () => number;
   read_all: () => number;
   record_count: () => number;
   torn_count: () => number;
@@ -53,8 +65,15 @@ interface DeviceExports {
   free_slots: () => number;
 }
 
+interface GatewayExports {
+  memory: WebAssembly.Memory;
+  [INITIALIZE]?: () => void;
+  listen: () => number;
+}
+
 export interface Modules {
   device: WebAssembly.Module;
+  gateway: WebAssembly.Module;
   hardware: WebAssembly.Module;
 }
 
@@ -70,9 +89,11 @@ function systemCalls(module: WebAssembly.Module): WebAssembly.Imports {
   return calls;
 }
 
-/** The simulated flash and probes. They outlive the device, as real parts do. */
+/** The simulated flash, probes and radio waves. They outlive the device, as real parts do. */
 export class Hardware {
   readonly #exports: HardwareExports;
+  /** What the gateway does while the device waits for an answer. */
+  onDeviceListens: (() => void) | undefined;
 
   /** One sector more than the records need, for the calibrations. */
   constructor(modules: Modules, sectors: number, seed: number) {
@@ -102,13 +123,26 @@ export class Hardware {
   setShorted(shorted: boolean): void {
     this.#exports.set_shorted(Number(shorted));
   }
+  setInReach(inReach: boolean): void {
+    this.#exports.set_in_reach(Number(inReach));
+  }
+  setMinute(minute: number): void {
+    this.#exports.set_minute(minute);
+  }
+  /** Seconds that the device was transmitting in the last hour. */
+  get airtime(): number {
+    return this.#exports.airtime_last_hour(DEVICE) / 1e6;
+  }
   /** Writes that broke the rules of flash memory. Must stay 0. */
   get illegalWrites(): number {
     return this.#exports.illegal_writes();
   }
 
-  /** The functions that the device code calls instead of real pins and chips. */
-  board(deviceMemory: () => WebAssembly.Memory): WebAssembly.ModuleImports {
+  /** The functions that the device and the gateway call instead of real pins and chips. */
+  board(
+    deviceMemory: () => WebAssembly.Memory,
+    side: Side = DEVICE,
+  ): WebAssembly.ModuleImports {
     const chip = this.#exports;
     const transfer = (size: number): Uint8Array =>
       new Uint8Array(chip.memory.buffer, chip.transfer_address(), size);
@@ -134,6 +168,17 @@ export class Hardware {
       bus_write: chip.bus_write,
       bus_read: chip.bus_read,
       wait_ms: chip.wait_ms,
+      now_micros: chip.now_micros,
+      radio_send: (address: number, size: number) => {
+        transfer(size).set(inDevice(address, size));
+        return chip.radio_send(side, size);
+      },
+      radio_receive: (address: number, timeoutMs: number) => {
+        if (side === DEVICE) this.onDeviceListens?.();
+        const size = chip.radio_receive(side, timeoutMs);
+        inDevice(address, size).set(transfer(size));
+        return size;
+      },
       sha256: (address: number, size: number, out: number) => {
         inDevice(out, 32).set(sha256(inDevice(address, size)));
         return 1;
@@ -153,6 +198,28 @@ function toReading(seconds: number, numbers: readonly number[]): Reading {
     air,
     airStatus: airStatus as SensorStatus,
   };
+}
+
+/** The other end of the radio link. It has power all the time. */
+export class Gateway {
+  readonly #exports: GatewayExports;
+  /** Checked by the gateway, oldest first. */
+  readonly received: StoredRecord[] = [];
+
+  constructor(modules: Modules, hardware: Hardware) {
+    const instance = new WebAssembly.Instance(modules.gateway, {
+      ...systemCalls(modules.gateway),
+      board: {
+        ...hardware.board(() => this.#exports.memory, GATEWAY),
+        on_record: (sequence: number, seconds: number, ...rest: number[]) => {
+          this.received.push({ sequence, ...toReading(seconds, rest) });
+        },
+      },
+    });
+    this.#exports = instance.exports as unknown as GatewayExports;
+    this.#exports[INITIALIZE]?.();
+    hardware.onDeviceListens = () => this.#exports.listen();
+  }
 }
 
 /** One run of the device, from power on to power off. */
@@ -222,6 +289,11 @@ export class Device {
   /** Stores the last reading. Returns only when it is confirmed to be in flash. */
   store(): void {
     this.#check(this.#exports.store());
+  }
+
+  /** Sends what the gateway does not have yet, as far as the airtime allows. */
+  send(): SendStatus {
+    return this.#exports.send() as SendStatus;
   }
 
   /** Every intact record in flash, oldest first. */
