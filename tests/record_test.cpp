@@ -15,7 +15,7 @@ Record Example() {
     record.reading.unix_seconds = 0x6B328D06;
     record.reading.clock_was_set = true;
     record.reading.device_id = 0xDE300000000001;  // invented
-    record.reading.load = {-1025, SensorStatus::kOk};
+    record.reading.load = {-1025, SensorStatus::kOk, 0x0203};
     record.reading.air = {0, SensorStatus::kChecksumError};
     return record;
 }
@@ -45,13 +45,13 @@ TEST(Record, CC06_LayoutIsFixed) {
     RecordBytes bytes{};
     ASSERT_TRUE(EncodeRecord(Example(), Digest{}, HostSha256, bytes));
     const std::array<std::uint8_t, 32> expected{
-        0xCC, 0x01, 0x01, 0x00,                          // marker, version, flags, spare
+        0xCC, 0x02, 0x01, 0x00,                          // marker, version, flags, spare
         0x04, 0x03, 0x02, 0x01,                          // sequence, lowest byte first
         0x06, 0x8D, 0x32, 0x6B,                          // time
         0x01, 0x00, 0x00, 0x00, 0x00, 0x30, 0xDE, 0x00,  // device
         0xFF, 0xFB, 0x00, 0x00,                          // load: -1025, ok
         0x00, 0x00, 0x03, 0x00,                          // air: 0, checksum error
-        0x00, 0x00, 0x00, 0x00};
+        0x03, 0x02, 0x00, 0x00};                         // calibration of load and of air
     EXPECT_TRUE(std::equal(expected.begin(), expected.end(), bytes.begin()));
 }
 
@@ -63,6 +63,18 @@ TEST(Record, CC06_HashDependsOnPreviousRecord) {
     previous[0] = 1;
     ASSERT_TRUE(EncodeRecord(Example(), previous, HostSha256, second));
     EXPECT_NE(StoredHash(first), StoredHash(second));
+}
+
+// Version 1 had no calibration numbers. Its bytes there were always zero, so "not calibrated".
+TEST(Record, CC05_StillReadsVersion1) {
+    Record record = Example();
+    record.reading.load.calibration = 0;
+    RecordBytes bytes{};
+    ASSERT_TRUE(EncodeRecord(record, Digest{}, HostSha256, bytes));
+    bytes[1] = 1;
+    Record decoded;
+    ASSERT_TRUE(DecodeRecord(bytes, decoded));
+    EXPECT_EQ(decoded.reading, record.reading);
 }
 
 TEST(Record, RejectsUnknownVersion) {

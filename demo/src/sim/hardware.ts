@@ -1,5 +1,11 @@
 import { sha256 } from "@noble/hashes/sha2.js";
-import type { Reading, SensorStatus, StoredRecord } from "./types.ts";
+import type {
+  Calibration,
+  CalibrationPoint,
+  Reading,
+  SensorStatus,
+  StoredRecord,
+} from "./types.ts";
 
 /** Thrown through the device code when the power fails. The device instance is then finished. */
 export class PowerCut extends Error {}
@@ -25,6 +31,7 @@ interface HardwareExports {
   bus_read: () => number;
   wait_ms: (milliseconds: number) => void;
   set_temperatures: (load: number, air: number) => void;
+  set_load_error: (at20: number, perDegree: number, perDegreeSquared: number) => void;
   set_load_plugged: (plugged: number) => void;
   set_shorted: (shorted: number) => void;
 }
@@ -33,6 +40,9 @@ interface DeviceExports {
   memory: WebAssembly.Memory;
   [INITIALIZE]?: () => void;
   boot: () => number;
+  load_calibration: () => number;
+  measure_point: (index: number, reference: number) => number;
+  store_calibration: (seconds: number) => number;
   measure: (seconds: number) => void;
   store: () => number;
   read_all: () => number;
@@ -64,11 +74,12 @@ function systemCalls(module: WebAssembly.Module): WebAssembly.Imports {
 export class Hardware {
   readonly #exports: HardwareExports;
 
+  /** One sector more than the records need, for the calibrations. */
   constructor(modules: Modules, sectors: number, seed: number) {
     const instance = new WebAssembly.Instance(modules.hardware, systemCalls(modules.hardware));
     this.#exports = instance.exports as unknown as HardwareExports;
     this.#exports[INITIALIZE]?.();
-    this.#exports.create(sectors, seed);
+    this.#exports.create(sectors + 1, seed);
   }
 
   /** Cuts the power after this many more bytes have been written. */
@@ -80,6 +91,10 @@ export class Hardware {
   }
   setTemperatures(load: number, air: number): void {
     this.#exports.set_temperatures(load, air);
+  }
+  /** How far the load probe is off: a curve around 20 °C, in degrees. */
+  setLoadError(at20: number, perDegree: number, perDegreeSquared: number): void {
+    this.#exports.set_load_error(at20, perDegree, perDegreeSquared);
   }
   setLoadPlugged(plugged: boolean): void {
     this.#exports.set_load_plugged(Number(plugged));
@@ -127,34 +142,38 @@ export class Hardware {
   }
 }
 
+/** The numbers in the order that device.cpp passes them. */
+function toReading(seconds: number, numbers: readonly number[]): Reading {
+  const [load = 0, loadStatus = 0, loadCalibration = 0, air = 0, airStatus = 0] = numbers;
+  return {
+    seconds,
+    load,
+    loadStatus: loadStatus as SensorStatus,
+    loadCalibration,
+    air,
+    airStatus: airStatus as SensorStatus,
+  };
+}
+
 /** One run of the device, from power on to power off. */
 export class Device {
   readonly #exports: DeviceExports;
   #measured: Reading | undefined;
   #records: StoredRecord[] = [];
+  #calibration: { number: number; points: CalibrationPoint[] } | undefined;
 
   constructor(modules: Modules, hardware: Hardware) {
     const board = {
       ...hardware.board(() => this.#exports.memory),
-      on_measured: (
-        seconds: number,
-        load: number,
-        loadStatus: SensorStatus,
-        air: number,
-        airStatus: SensorStatus,
-      ) => {
-        this.#measured = { seconds, load, loadStatus, air, airStatus };
+      on_measured: (seconds: number, ...rest: number[]) => {
+        this.#measured = toReading(seconds, rest);
       },
       on_record: (sequence: number, seconds: number, ...rest: number[]) => {
-        const [load = 0, loadStatus = 0, air = 0, airStatus = 0] = rest;
-        this.#records.push({
-          sequence,
-          seconds,
-          load,
-          loadStatus: loadStatus as SensorStatus,
-          air,
-          airStatus: airStatus as SensorStatus,
-        });
+        this.#records.push({ sequence, ...toReading(seconds, rest) });
+      },
+      on_calibration_point: (number: number, measured: number, reference: number) => {
+        if (this.#calibration?.number !== number) this.#calibration = { number, points: [] };
+        this.#calibration.points.push({ measured, reference });
       },
     };
     const instance = new WebAssembly.Instance(modules.device, {
@@ -164,6 +183,30 @@ export class Device {
     this.#exports = instance.exports as unknown as DeviceExports;
     this.#exports[INITIALIZE]?.();
     this.#check(this.#exports.boot());
+    this.#loadCalibration();
+  }
+
+  #loadCalibration(): void {
+    this.#calibration = undefined;
+    const status = this.#exports.load_calibration();
+    if (status !== 0) throw new Error(`The calibration store reported status ${status}`);
+  }
+
+  /** The calibration in use, as read back from flash. */
+  get calibration(): Calibration | undefined {
+    return this.#calibration;
+  }
+
+  /** Measures one of the three points. Returns false if the probe fails or is not steady. */
+  measurePoint(index: number, reference: number): boolean {
+    return this.#exports.measure_point(index, reference) === 0;
+  }
+
+  /** Stores the three points and starts using them. Returns false if the device refuses them. */
+  storeCalibration(seconds: number): boolean {
+    if (this.#exports.store_calibration(seconds) !== 0) return false;
+    this.#loadCalibration();
+    return true;
   }
 
   #check(status: number): void {

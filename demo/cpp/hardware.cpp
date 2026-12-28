@@ -69,6 +69,10 @@ TO_PAGE(set_temperatures) void set_temperatures(double load, double air) {
     probes->SetTemperature(kLoadProbe, load);
     probes->SetTemperature(kAirProbe, air);
 }
+TO_PAGE(set_load_error)
+void set_load_error(double at_20, double per_degree, double per_degree_squared) {
+    probes->SetError(kLoadProbe, {at_20, per_degree, per_degree_squared});
+}
 TO_PAGE(set_load_plugged) void set_load_plugged(int plugged) {
     probes->SetPlugged(kLoadProbe, plugged != 0);
 }

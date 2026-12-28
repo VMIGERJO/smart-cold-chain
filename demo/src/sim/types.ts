@@ -6,12 +6,25 @@ export interface Reading {
   /** Hundredths of a degree Celsius. Meaningful only when the status is 0. */
   load: number;
   loadStatus: SensorStatus;
+  /** The number of the calibration that corrected the load temperature, or 0. */
+  loadCalibration: number;
   air: number;
   airStatus: SensorStatus;
 }
 
 export interface StoredRecord extends Reading {
   sequence: number;
+}
+
+/** Both in hundredths of a degree Celsius. */
+export interface CalibrationPoint {
+  measured: number;
+  reference: number;
+}
+
+export interface Calibration {
+  number: number;
+  points: readonly CalibrationPoint[];
 }
 
 export const statusText: Record<SensorStatus, string> = {

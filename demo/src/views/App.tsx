@@ -2,6 +2,7 @@ import { Title } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import type { Modules } from "../sim/hardware.ts";
 import { StatusBanner } from "./StatusBanner.tsx";
+import { Calibration } from "./Calibration.tsx";
 import { Chart } from "./Chart.tsx";
 import { Controls } from "./Controls.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";
@@ -25,6 +26,7 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
         <Controls control={control} />
         <Chart state={state} />
       </div>
+      <Calibration control={control} />
       <Memory state={state} />
       <div className="halves">
         <LastReadings records={state.records} />

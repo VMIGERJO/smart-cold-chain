@@ -12,6 +12,7 @@ const same = (a: Reading, b: Reading): boolean =>
   a.seconds === b.seconds &&
   a.load === b.load &&
   a.loadStatus === b.loadStatus &&
+  a.loadCalibration === b.loadCalibration &&
   a.air === b.air &&
   a.airStatus === b.airStatus;
 

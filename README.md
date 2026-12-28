@@ -2,20 +2,22 @@
 
 A battery-powered sensor that travels with blood, vaccines or medicines, stores every reading and warns before a temperature limit is broken.
 
-Status: milestone M1 is done in simulation: two simulated probes and a log that survives power cuts. Nothing has run on a real board yet.
+Status: milestones M1 and M2 are done in simulation: two simulated probes, a log that survives power cuts, and a three-point calibration. Nothing has run on a real board yet.
 
 Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the browser, on simulated hardware.
 
 - [Design of the record log](docs/record-log.md)
 - [Design of the temperature probes](docs/temperature-probes.md)
+- [Design of the calibration](docs/calibration.md)
 - [M1 test report](docs/test-report-m1.md)
+- [M2 test report](docs/test-report-m2.md)
 
 ## Milestones
 
 These need no hardware. Mocks, which are software stand-ins, replace the parts, and every result from a mock is labelled as simulated.
 
 - [x] M1: Read two simulated sensors, with faults, and log to simulated flash; survive 100 random power cuts
-- [ ] M2: Three-point calibration calculated and stored, tested with invented reference readings
+- [x] M2: Three-point calibration calculated and stored, tested with invented reference readings
 - [ ] M3: Simulated radio with store-and-forward; no gaps after a one-hour outage, airtime within the duty cycle
 - [ ] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
 - [ ] M5: Practice runs from a heat model, with different loads, ice packs and lid openings

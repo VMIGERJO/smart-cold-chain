@@ -1,11 +1,13 @@
 import { newBox, nextMinute } from "./box.ts";
 import { checkRestart, type RestartCheck } from "./check.ts";
 import { Device, Hardware, type Modules, PowerCut } from "./hardware.ts";
-import type { Reading, StoredRecord } from "./types.ts";
+import type { Calibration, Reading, StoredRecord } from "./types.ts";
 
 /** 16 sectors hold 1,024 records. The planned board has 64 times more. */
 const SECTORS = 16;
 const RECORD_BYTES = 64;
+/** Hundredths of a degree. The corners and the middle of the range of CC-01. */
+const REFERENCES = [-1000, 2000, 5000];
 
 export type Slot = "record" | "torn";
 
@@ -30,6 +32,11 @@ export interface Snapshot {
   outages: readonly { from: number; to: number | undefined }[];
   lastRestart: Restart | undefined;
   lostEver: number;
+  /** The real load temperature at the last reading, in hundredths. Only a simulation knows it. */
+  realLoad: number | undefined;
+  calibration: Calibration | undefined;
+  /** The last attempt to calibrate failed, because the probe did. */
+  calibrationFailed: boolean;
 }
 
 /** The cool box, the simulated hardware, and the device while it has power. */
@@ -47,6 +54,7 @@ export class Station {
     this.#modules = modules;
     this.#random = random;
     this.#hardware = new Hardware(modules, SECTORS, this.#pick(2 ** 31));
+    this.#hardware.setLoadError(0.55, 0.004, 0.0002);
     this.#device = new Device(modules, this.#hardware);
     this.#state = {
       minute: 0,
@@ -61,6 +69,9 @@ export class Station {
       outages: [],
       lastRestart: undefined,
       lostEver: 0,
+      realLoad: undefined,
+      calibration: undefined,
+      calibrationFailed: false,
     };
   }
 
@@ -96,6 +107,7 @@ export class Station {
       records: [...this.#state.records, { ...reading, sequence: records - 1 }],
       slots: [...this.#state.slots, "record"],
       full: free === 0,
+      realLoad: Math.round(this.#box.load * 100),
     };
   }
 
@@ -105,6 +117,22 @@ export class Station {
       ...this.#state,
       powered: false,
       outages: [...this.#state.outages, { from: this.#state.minute, to: undefined }],
+    };
+  }
+
+  /** Holds the load probe next to a perfect reference at three temperatures. */
+  calibrate(): void {
+    const device = this.#device;
+    if (!device) return;
+    const done =
+      REFERENCES.every((reference, index) => {
+        this.#hardware.setTemperatures(reference / 100, this.#box.air);
+        return device.measurePoint(index, reference);
+      }) && device.storeCalibration(this.#state.minute * 60);
+    this.#state = {
+      ...this.#state,
+      calibration: device.calibration,
+      calibrationFailed: !done,
     };
   }
 
@@ -145,6 +173,7 @@ export class Station {
       })),
       lastRestart: { ...check, skippedHalf },
       lostEver: this.#state.lostEver + check.lost,
+      calibration: device.calibration,
     };
   }
 

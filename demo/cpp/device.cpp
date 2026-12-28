@@ -3,6 +3,7 @@
 // The page starts one WebAssembly instance for each time the power comes on, and throws it away
 // when the power fails. Everything in memory is then gone, as on a real board; only the flash,
 // which lives outside this module, is left.
+#include "cold_chain/calibration_store.hpp"
 #include "cold_chain/ds18b20.hpp"
 #include "cold_chain/record_log.hpp"
 
@@ -24,10 +25,13 @@ FROM_BOARD(wait_ms) void wait_ms(std::uint32_t milliseconds);
 FROM_BOARD(sha256) bool sha256(const std::uint8_t* data, std::uint32_t size, std::uint8_t* out);
 FROM_BOARD(on_measured)
 void on_measured(std::uint32_t seconds, std::int32_t load, std::uint32_t load_status,
-                 std::int32_t air, std::uint32_t air_status);
+                 std::uint32_t load_calibration, std::int32_t air, std::uint32_t air_status);
 FROM_BOARD(on_record)
 void on_record(std::uint32_t sequence, std::uint32_t seconds, std::int32_t load,
-               std::uint32_t load_status, std::int32_t air, std::uint32_t air_status);
+               std::uint32_t load_status, std::uint32_t load_calibration, std::int32_t air,
+               std::uint32_t air_status);
+FROM_BOARD(on_calibration_point)
+void on_calibration_point(std::uint32_t number, std::int32_t measured, std::int32_t reference);
 }
 
 namespace {
@@ -37,16 +41,29 @@ constexpr ProbeId kLoadProbe{0x28, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD0};
 constexpr ProbeId kAirProbe{0x28, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD1};
 constexpr std::uint64_t kDeviceId = 0xDE300000000001;
 
-class BoardFlash : public FlashDevice {
+// A part of the flash. The chip divides its flash in the same way, with a partition table.
+class Partition : public FlashDevice {
 public:
-    std::size_t Size() const override { return flash_size(); }
+    Partition(std::size_t start, std::size_t size) : start_(start), size_(size) {}
+
+    std::size_t Size() const override { return size_; }
     bool Read(std::size_t offset, std::uint8_t* data, std::size_t size) override {
-        return flash_read(offset, data, size);
+        return Fits(offset, size) && flash_read(start_ + offset, data, size);
     }
     bool Write(std::size_t offset, const std::uint8_t* data, std::size_t size) override {
-        return flash_write(offset, data, size);
+        return Fits(offset, size) && flash_write(start_ + offset, data, size);
     }
-    bool EraseSector(std::size_t offset) override { return flash_erase(offset); }
+    bool EraseSector(std::size_t offset) override {
+        return Fits(offset, kSectorSize) && flash_erase(start_ + offset);
+    }
+
+private:
+    bool Fits(std::size_t offset, std::size_t size) const {
+        return offset <= size_ && size <= size_ - offset;
+    }
+
+    std::size_t start_;
+    std::size_t size_;
 };
 
 class BoardBus : public OneWireBus, public Delay {
@@ -62,8 +79,8 @@ public:
     void OnRecord(const Record& record) override {
         const Reading& reading = record.reading;
         on_record(record.sequence, reading.unix_seconds, reading.load.centi_celsius,
-                  static_cast<std::uint32_t>(reading.load.status), reading.air.centi_celsius,
-                  static_cast<std::uint32_t>(reading.air.status));
+                  static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
+                  reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status));
     }
 };
 
@@ -73,11 +90,16 @@ bool PageSha256(const std::uint8_t* data, std::size_t size, Digest& out) {
 }
 
 struct Device {
-    BoardFlash flash;
+    // The last sector holds the calibrations.
+    Partition records{0, flash_size() - kSectorSize};
+    Partition calibrations{flash_size() - kSectorSize, kSectorSize};
     BoardBus bus;
     Ds18b20 load{bus, kLoadProbe};
     Ds18b20 air{bus, kAirProbe};
-    RecordLog log{flash, PageSha256};
+    RecordLog log{records, PageSha256};
+    CalibrationStore store{calibrations, PageSha256};
+    StoredCalibration calibration;
+    Calibration new_calibration;
     Reading reading;
 };
 
@@ -89,6 +111,30 @@ extern "C" {
 
 TO_PAGE(boot) int boot() { return static_cast<int>(device.log.Mount()); }
 
+// Loads the newest calibration of the load probe from flash, and passes its points to the page.
+TO_PAGE(load_calibration) int load_calibration() {
+    const StoreStatus status = device.store.Find(kLoadProbe, device.calibration);
+    if (status == StoreStatus::kOk && device.calibration.number != kNotCalibrated) {
+        for (const CalibrationPoint& point : device.calibration.calibration.points) {
+            on_calibration_point(device.calibration.number, point.measured, point.reference);
+        }
+    }
+    return static_cast<int>(status);
+}
+
+TO_PAGE(measure_point) int measure_point(std::uint32_t index, std::int32_t reference) {
+    return static_cast<int>(MeasurePoint(device.load, device.bus,
+                                         static_cast<std::int16_t>(reference),
+                                         device.new_calibration.points.at(index)));
+}
+
+TO_PAGE(store_calibration) int store_calibration(std::uint32_t seconds) {
+    device.new_calibration.probe = kLoadProbe;
+    device.new_calibration.unix_seconds = seconds;
+    std::uint16_t number = 0;
+    return static_cast<int>(device.store.Add(device.new_calibration, number));
+}
+
 TO_PAGE(measure) void measure(std::uint32_t seconds) {
     Reading& reading = device.reading;
     reading = Reading{};
@@ -96,9 +142,10 @@ TO_PAGE(measure) void measure(std::uint32_t seconds) {
     reading.clock_was_set = true;
     reading.device_id = kDeviceId;
     MeasureTemperatures(device.load, device.air, device.bus, reading);
+    reading.load = Correct(reading.load, device.calibration);
     on_measured(seconds, reading.load.centi_celsius,
-                static_cast<std::uint32_t>(reading.load.status), reading.air.centi_celsius,
-                static_cast<std::uint32_t>(reading.air.status));
+                static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
+                reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status));
 }
 
 // Returns 0 only when the reading is safely in flash.

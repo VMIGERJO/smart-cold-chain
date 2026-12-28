@@ -87,7 +87,9 @@ void SimulatedProbes::StartMeasuring(Probe& probe) {
         return;
     }
     const unsigned dropped_bits = 12U - ResolutionBits(probe.config);
-    const auto sixteenths = static_cast<std::int16_t>(std::lround(probe.celsius * 16));
+    probe.celsius += probe.drift;
+    const double shown = probe.celsius + probe.error.At(probe.celsius);
+    const auto sixteenths = static_cast<std::int16_t>(std::lround(shown * 16));
     const unsigned mask = 0xFFFFU << dropped_bits;
     probe.next_temperature = static_cast<std::uint16_t>(static_cast<std::uint16_t>(sixteenths) & mask);
     probe.measuring = true;

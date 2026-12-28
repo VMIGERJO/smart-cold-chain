@@ -13,7 +13,7 @@ Each record is 64 bytes. Numbers are stored lowest byte first.
 | Bytes | Field |
 | --- | --- |
 | 0 | Marker, always `0xCC` |
-| 1 | Layout version, now 1 |
+| 1 | Layout version, now 2 |
 | 2 | Flags: bit 0 is set when the clock had been set |
 | 3 | Spare |
 | 4-7 | Sequence number |
@@ -21,8 +21,11 @@ Each record is 64 bytes. Numbers are stored lowest byte first.
 | 12-19 | Device ID |
 | 20-23 | Load sensor: hundredths of a °C, status, spare |
 | 24-27 | Air sensor: the same |
-| 28-31 | Spare |
+| 28-29 | Number of the [calibration](calibration.md) that corrected the load temperature, or 0 |
+| 30-31 | The same for the air temperature |
 | 32-63 | SHA-256 of the previous record's hash followed by bytes 0-31 |
+
+Version 1 had zeros in bytes 28-31, so its records are read as not calibrated.
 
 Because each hash includes the one before, changing a record breaks the link to the next. The size is a multiple of 32 because encrypted flash on the ESP32-S3 is written in blocks of 32 bytes.
 

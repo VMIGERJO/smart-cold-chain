@@ -9,6 +9,19 @@
 
 // DS18B20 probes on one shared wire, with a clock that only moves when the code waits. Follows the
 // command set in the datasheet, and throws std::logic_error on a command a probe does not know.
+// How far a probe reads from the real temperature: a curve around 20 °C, in degrees. Real probes
+// have a curved error too, but these figures are invented.
+struct ProbeError {
+    double at_20 = 0;
+    double per_degree = 0;
+    double per_degree_squared = 0;
+
+    double At(double celsius) const {
+        const double from_20 = celsius - 20;
+        return at_20 + per_degree * from_20 + per_degree_squared * from_20 * from_20;
+    }
+};
+
 class SimulatedProbes : public cold_chain::OneWireBus, public cold_chain::Delay {
 public:
     explicit SimulatedProbes(std::uint32_t seed) : random_(seed) {}
@@ -17,6 +30,11 @@ public:
     void SetTemperature(const cold_chain::ProbeId& id, double celsius) {
         Find(id).celsius = celsius;
     }
+    void SetError(const cold_chain::ProbeId& id, const ProbeError& error) {
+        Find(id).error = error;
+    }
+    // The real temperature changes by this much at the start of every measurement.
+    void SetDrift(const cold_chain::ProbeId& id, double celsius) { Find(id).drift = celsius; }
     // A probe that is plugged back in starts again, and holds 85 °C until it has measured.
     void SetPlugged(const cold_chain::ProbeId& id, bool plugged);
     // The resolution saved in the probe, 9 to 12 bits. It takes effect when the probe starts.
@@ -41,6 +59,8 @@ private:
     struct Probe {
         cold_chain::ProbeId id{};
         double celsius = 0;
+        double drift = 0;
+        ProbeError error;
         bool plugged = true;
         bool ignore_next_start = false;
         std::uint8_t saved_config = 0x7F;

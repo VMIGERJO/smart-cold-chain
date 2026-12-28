@@ -9,6 +9,7 @@
   gap: 1rem;
 }
 .controls,
+.calibration,
 .memory,
 .readings,
 .hundred,
@@ -160,11 +161,14 @@
   stroke: var(--second);
   stroke-width: 2;
 }
-.readings table {
+.calibration dl {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+:is(.readings, .calibration) table {
   width: 100%;
   font-variant-numeric: tabular-nums;
 }
-.readings :is(th, td) {
+:is(.readings, .calibration) :is(th, td) {
   white-space: nowrap;
 }
 

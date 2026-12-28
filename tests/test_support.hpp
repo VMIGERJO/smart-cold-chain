@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "cold_chain/calibration.hpp"
 #include "cold_chain/ds18b20.hpp"
 #include "cold_chain/record_log.hpp"
 
@@ -25,4 +26,9 @@ inline cold_chain::Reading MakeReading(std::uint32_t n) {
     reading.load = {static_cast<std::int16_t>(400 + n % 200), SensorStatus::kOk};
     reading.air = {static_cast<std::int16_t>(2000 + n % 700), SensorStatus::kOk};
     return reading;
+}
+
+// Invented: the probe shows 0.4, 0.3 and 0.8 °C too much at -10, 20 and 50 °C.
+inline cold_chain::Calibration MakeCalibration(const cold_chain::ProbeId& probe) {
+    return {probe, 1'800'000'000U, {{{-960, -1000}, {2030, 2000}, {5080, 5000}}}};
 }

@@ -2,10 +2,12 @@
 
 #include <algorithm>
 
+#include "byte_order.hpp"
+
 namespace cold_chain {
 namespace {
 
-// Byte layout. All numbers are stored lowest byte first.
+// Byte layout.
 constexpr std::size_t kMarkerOffset = 0;
 constexpr std::size_t kVersionOffset = 1;
 constexpr std::size_t kFlagsOffset = 2;
@@ -14,26 +16,14 @@ constexpr std::size_t kTimeOffset = 8;
 constexpr std::size_t kDeviceOffset = 12;
 constexpr std::size_t kLoadOffset = 20;
 constexpr std::size_t kAirOffset = 24;
+constexpr std::size_t kLoadCalibrationOffset = 28;
+constexpr std::size_t kAirCalibrationOffset = 30;
 
 constexpr std::uint8_t kMarker = 0xCC;
-constexpr std::uint8_t kVersion = 1;
+constexpr std::uint8_t kVersion = 2;
+// The same without calibration numbers: those bytes are zero, which means not calibrated.
+constexpr std::uint8_t kFirstVersion = 1;
 constexpr std::uint8_t kClockWasSet = 0x01;
-
-template <typename Unsigned>
-void PutNumber(RecordBytes& bytes, std::size_t offset, Unsigned value) {
-    for (std::size_t i = 0; i < sizeof(Unsigned); ++i) {
-        bytes[offset + i] = static_cast<std::uint8_t>(value >> (8U * i));
-    }
-}
-
-template <typename Unsigned>
-Unsigned GetNumber(const RecordBytes& bytes, std::size_t offset) {
-    std::uint64_t value = 0;
-    for (std::size_t i = 0; i < sizeof(Unsigned); ++i) {
-        value |= static_cast<std::uint64_t>(bytes[offset + i]) << (8U * i);
-    }
-    return static_cast<Unsigned>(value);
-}
 
 void PutSensor(RecordBytes& bytes, std::size_t offset, const SensorReading& sensor) {
     PutNumber(bytes, offset, static_cast<std::uint16_t>(sensor.centi_celsius));
@@ -62,6 +52,8 @@ bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, R
     PutNumber(out, kDeviceOffset, record.reading.device_id);
     PutSensor(out, kLoadOffset, record.reading.load);
     PutSensor(out, kAirOffset, record.reading.air);
+    PutNumber(out, kLoadCalibrationOffset, record.reading.load.calibration);
+    PutNumber(out, kAirCalibrationOffset, record.reading.air.calibration);
 
     Digest hash{};
     if (!ComputeHash(out, previous, sha256, hash)) {
@@ -85,13 +77,16 @@ bool ComputeHash(const RecordBytes& bytes, const Digest& previous, Sha256 sha256
 }
 
 bool DecodeRecord(const RecordBytes& bytes, Record& out) {
-    if (bytes[kMarkerOffset] != kMarker || bytes[kVersionOffset] != kVersion) {
+    const std::uint8_t version = bytes[kVersionOffset];
+    if (bytes[kMarkerOffset] != kMarker || (version != kVersion && version != kFirstVersion)) {
         return false;
     }
     out.sequence = GetNumber<std::uint32_t>(bytes, kSequenceOffset);
     out.reading.unix_seconds = GetNumber<std::uint32_t>(bytes, kTimeOffset);
     out.reading.clock_was_set = (bytes[kFlagsOffset] & kClockWasSet) != 0;
     out.reading.device_id = GetNumber<std::uint64_t>(bytes, kDeviceOffset);
+    out.reading.load.calibration = GetNumber<std::uint16_t>(bytes, kLoadCalibrationOffset);
+    out.reading.air.calibration = GetNumber<std::uint16_t>(bytes, kAirCalibrationOffset);
     return GetSensor(bytes, kLoadOffset, out.reading.load) &&
            GetSensor(bytes, kAirOffset, out.reading.air);
 }

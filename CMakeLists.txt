@@ -23,10 +23,17 @@ FetchContent_MakeAvailable(googletest)
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
 
 set(CORE firmware/components/cold_chain_core)
-add_library(cold_chain_core ${CORE}/src/ds18b20.cpp ${CORE}/src/record.cpp ${CORE}/src/record_log.cpp)
+add_library(cold_chain_core
+  ${CORE}/src/calibration.cpp
+  ${CORE}/src/calibration_store.cpp
+  ${CORE}/src/ds18b20.cpp
+  ${CORE}/src/record.cpp
+  ${CORE}/src/record_log.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 
 add_executable(cold_chain_tests
+  tests/calibration_store_test.cpp
+  tests/calibration_test.cpp
   tests/ds18b20_test.cpp
   tests/power_cut_test.cpp
   tests/record_log_test.cpp

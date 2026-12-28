@@ -21,13 +21,19 @@ enum class SensorStatus : std::uint8_t {
     kNotMeasured = 4,    // the sensor answered, but without a new measurement
 };
 
+// Calibration numbers count from 1.
+inline constexpr std::uint16_t kNotCalibrated = 0;
+
 struct SensorReading {
     // Hundredths of a degree Celsius, so 4.25 °C is 425. Meaningful only when status is kOk.
     std::int16_t centi_celsius = 0;
     SensorStatus status = SensorStatus::kMissing;
+    // Which stored calibration corrected this temperature.
+    std::uint16_t calibration = kNotCalibrated;
 
     bool operator==(const SensorReading& other) const {
-        return centi_celsius == other.centi_celsius && status == other.status;
+        return centi_celsius == other.centi_celsius && status == other.status &&
+               calibration == other.calibration;
     }
 };
 

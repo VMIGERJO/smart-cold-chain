@@ -21,6 +21,7 @@ export function LastReadings({
               <th scope="col">Time</th>
               <th scope="col">Load</th>
               <th scope="col">Air</th>
+              <th scope="col">Load corrected</th>
             </tr>
           </thead>
           <tbody>
@@ -33,6 +34,7 @@ export function LastReadings({
                   <td>{clock(record.seconds / 60)}</td>
                   <td>{loadText(record)}</td>
                   <td>{airText(record)}</td>
+                  <td>{record.loadCalibration ? "Yes" : "No"}</td>
                 </tr>
               ))}
           </tbody>

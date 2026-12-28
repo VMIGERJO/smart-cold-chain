@@ -52,6 +52,68 @@ describe("the demo runs the compiled device code", () => {
   });
 });
 
+describe("calibration", () => {
+  /** How far the last stored load temperature is from the real one, in hundredths. */
+  const off = (station: Station): number => {
+    const { records, realLoad } = station.snapshot;
+    return records.at(-1)!.load - realLoad!;
+  };
+
+  it("CC-01 corrects a probe that is half a degree off", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 1);
+    expect(off(station)).toBeGreaterThan(50);
+    station.calibrate();
+    expect(station.snapshot.calibrationFailed).toBe(false);
+    expect(station.snapshot.calibration?.points.map((p) => p.reference)).toEqual([
+      -1000, 2000, 5000,
+    ]);
+    for (let minute = 0; minute < 600; minute++) {
+      station.step();
+      expect(Math.abs(off(station))).toBeLessThan(15);
+    }
+  });
+
+  it("CC-06 stores with each reading whether it was corrected", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 1);
+    station.calibrate();
+    run(station, 1);
+    station.calibrate();
+    run(station, 1);
+    station.cutPower();
+    station.switchOn();
+    const { records } = station.snapshot;
+    expect(records.slice(0, 3).map((r) => r.loadCalibration)).toEqual([0, 1, 2]);
+  });
+
+  it("CC-05 keeps the calibration through power cuts", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const station = new Station(modules, seeded(seed));
+      run(station, 1);
+      station.calibrate();
+      const before = station.snapshot.calibration;
+      station.cutPower();
+      station.switchOn();
+      expect(station.snapshot.calibration).toEqual(before);
+      run(station, 1);
+      expect(Math.abs(off(station))).toBeLessThan(15);
+    }
+  });
+
+  it("CC-06 does not calibrate with a failing probe", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 1);
+    station.setUnplugged(true);
+    station.calibrate();
+    expect(station.snapshot).toMatchObject({ calibrationFailed: true, calibration: undefined });
+    station.setUnplugged(false);
+    station.calibrate();
+    expect(station.snapshot).toMatchObject({ calibrationFailed: false });
+    expect(station.snapshot.calibration?.number).toBe(1);
+  });
+});
+
 describe("power cuts", () => {
   it("CC-05 a cut keeps every confirmed record, at many random moments", () => {
     const outcomes = new Set<string>();
@@ -107,6 +169,7 @@ describe("the check itself", () => {
     seconds: n,
     load: n,
     loadStatus: 0,
+    loadCalibration: 0,
     air: 0,
     airStatus: 0,
   });
