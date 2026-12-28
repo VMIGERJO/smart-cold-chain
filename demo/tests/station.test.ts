@@ -154,13 +154,11 @@ describe("power cuts", () => {
     expect(station.snapshot.records).toHaveLength(station.snapshot.capacity);
   });
 
-  it("CC-05 a hundred random cuts lose nothing", () => {
-    for (let seed = 0; seed < 5; seed++) {
-      const last = [...cutPowerAtRandom(modules, 100, seeded(seed))].at(-1);
-      expect(last).toMatchObject({ cuts: 100, lost: 0, illegalWrites: 0 });
-      expect(last!.confirmed).toBeGreaterThan(500);
-      expect(last!.halfWrites).toBeGreaterThan(50);
-    }
+  it.each([0, 1, 2, 3, 4])("CC-05 a hundred random cuts lose nothing, sequence %i", (seed) => {
+    const last = [...cutPowerAtRandom(modules, 100, seeded(seed))].at(-1);
+    expect(last).toMatchObject({ cuts: 100, lost: 0, illegalWrites: 0 });
+    expect(last!.confirmed).toBeGreaterThan(500);
+    expect(last!.halfWrites).toBeGreaterThan(50);
   });
 });
 
