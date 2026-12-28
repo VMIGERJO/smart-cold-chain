@@ -17,10 +17,10 @@ const MARGIN = 500;
 const EVERY = 5;
 
 const setNames: Record<PracticeSet, string> = {
-  [PracticeSet.train]: "to learn from",
-  [PracticeSet.validation]: "to choose a model with",
-  [PracticeSet.test]: "kept for the test",
-  [PracticeSet.otherBoxes]: "kept for the test, unusual box",
+  [PracticeSet.train]: "for training",
+  [PracticeSet.validation]: "for choosing a model",
+  [PracticeSet.test]: "kept for testing",
+  [PracticeSet.otherBoxes]: "kept for testing, unusual box",
 };
 
 function Curve({ trip }: { trip: PracticeTrip }): ComponentChildren {
