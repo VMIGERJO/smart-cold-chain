@@ -2,10 +2,34 @@
 
 A battery-powered sensor that travels with blood, vaccines or medicines, stores every reading and warns before a temperature limit is broken.
 
-Status: milestone M1, storage. The record log works on simulated flash. Nothing has run on a real board yet, and no sensor is connected.
+Status: working on milestone M1. The record log works on simulated flash. The simulated sensors come next. Nothing has run on a real board yet.
 
 - [Design of the record log](docs/record-log.md)
 - [M1 test report](docs/test-report-m1.md)
+
+## Milestones
+
+These need no hardware. Mocks, which are software stand-ins, replace the parts, and every result from a mock is labelled as simulated.
+
+- [ ] M1: Read two simulated sensors, with faults, and log to simulated flash; survive 100 random power cuts
+- [ ] M2: Three-point calibration calculated and stored, tested with invented reference readings
+- [ ] M3: Simulated radio with store-and-forward; no gaps after a one-hour outage, airtime within the duty cycle
+- [ ] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
+- [ ] M5: Practice runs from a heat model, with different loads, ice packs and lid openings
+- [ ] M6: AI model trained on simulated runs and compared with a straight-line trend; the alarm still works when the model fails
+- [ ] M7: Firmware run in Espressif's ESP32-S3 emulator on GitHub, and environmental test plan written
+
+## Hardware gates
+
+These come last, after all milestones. Until its gate is passed, a result that depends on real parts, people or journeys is not proven.
+
+- [ ] Gate 1: First board: two real probes, 100 real power cuts and battery use measured
+- [ ] Gate 2: Calibration against a reference thermometer at three points (CC-01)
+- [ ] Gate 3: Radio: two boards, a real one-hour outage, and range with the box open and closed
+- [ ] Gate 4: Complete device: 48 hours on battery, the case checks, and alarms by sound, light and text (CC-04, CC-10)
+- [ ] Gate 5: At least 30 real cool-box runs with different loads, ice packs and lid openings
+- [ ] Gate 6: AI verdict on real runs only; the AI stays only if it beats the straight-line trend (CC-07)
+- [ ] Gate 7: Environmental checks run and the test report published
 
 ## Layout
 
