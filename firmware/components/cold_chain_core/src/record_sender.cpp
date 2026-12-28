@@ -2,6 +2,13 @@
 
 namespace cold_chain {
 
+void RecordSender::SetTrip(const Trip& trip, const Digest& hash) {
+    trip_ = trip;
+    trip_tag_ = TagOf(hash);
+    confirmed_ = log_.Begin();
+    gateway_known_ = false;
+}
+
 SendStatus RecordSender::Run() {
     while (true) {
         Message message;
@@ -16,7 +23,7 @@ SendStatus RecordSender::Run() {
             message = Encode(records);
         } else {
             // Short, so that an hour without a gateway costs little airtime.
-            message = Encode(Question{device_id_});
+            message = Encode(Question{trip_, trip_tag_});
         }
 
         const bool sent_records = gateway_known_;
@@ -51,7 +58,7 @@ SendStatus RecordSender::Exchange(const Message& message) {
     Message answer;
     Confirmation confirmation;
     if (!radio_.Receive(answer, answer_ms + kGatewayMs) || !Decode(answer, confirmation) ||
-        confirmation.device_id != device_id_) {
+        confirmation.device_id != trip_.device_id) {
         return SendStatus::kNoAnswer;
     }
     return Follow(confirmation);
@@ -63,7 +70,7 @@ SendStatus RecordSender::Follow(const Confirmation& confirmation) {
     }
     // Only backwards if the gateway lost records that it had confirmed.
     LogCursor cursor =
-        confirmation.expected < confirmed_.next_sequence ? LogCursor{} : confirmed_;
+        confirmation.expected < confirmed_.next_sequence ? log_.Begin() : confirmed_;
     while (cursor.next_sequence < confirmation.expected) {
         LogCursor next = cursor;
         LinkedRecord linked;
@@ -87,7 +94,7 @@ SendStatus RecordSender::Follow(const Confirmation& confirmation) {
 }
 
 LogStatus RecordSender::Collect(RecordsMessage& out) {
-    out.device_id = device_id_;
+    out.device_id = trip_.device_id;
     out.expected = confirmed_.next_sequence;
     LogCursor cursor = confirmed_;
     while (out.count < kRecordsPerMessage) {

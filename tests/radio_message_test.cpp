@@ -40,8 +40,9 @@ TEST(RadioMessage, CC06_RecordsArriveAsTheyWere) {
         sent.records[0].reading.load = {-1000, SensorStatus::kOk, 65535};
         sent.records[0].reading.air = {0, SensorStatus::kNotMeasured, 3};
         sent.records[0].reading.clock_was_set = false;
+        sent.records[0].reading.alarm = Alarm::kNoReading;
         const Message message = Encode(sent);
-        EXPECT_EQ(message.size, 21 + 13 * count);
+        EXPECT_EQ(message.size, 21 + 14 * count);
         RecordsMessage received;
         ASSERT_TRUE(Decode(message, received));
         ExpectSame(sent, received);
@@ -59,8 +60,15 @@ TEST(RadioMessage, CC05_AGapTravelsWithTheHashBeforeIt) {
 
 TEST(RadioMessage, QuestionAndConfirmationArriveAsTheyWere) {
     Question question;
-    ASSERT_TRUE(Decode(Encode(Question{kDeviceId}), question));
-    EXPECT_EQ(question.device_id, kDeviceId);
+    Trip trip = MakeTrip(Profile::kPlatelets);
+    trip.number = 0x01020304;
+    trip.limits = {-150, 2400};
+    trip.interval_seconds = 300;
+    const Message message = Encode(Question{trip, {1, 2, 3}});
+    EXPECT_EQ(message.size, 35U);
+    ASSERT_TRUE(Decode(message, question));
+    EXPECT_EQ(question.trip, trip);
+    EXPECT_EQ(question.trip_tag, (HashTag{1, 2, 3}));
 
     Confirmation confirmation;
     ASSERT_TRUE(Decode(Encode(Confirmation{kDeviceId, 99, {9, 8, 7}}), confirmation));
@@ -75,7 +83,7 @@ TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {
         Message message = whole;
         message.size = size;
         RecordsMessage records;
-        const bool fits = size > 21 && (size - 21) % 13 == 0 && size <= 151;
+        const bool fits = size > 21 && (size - 21) % 14 == 0 && size <= 161;
         EXPECT_EQ(Decode(message, records), fits) << size;
     }
     Question question;
@@ -83,7 +91,7 @@ TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {
     RecordsMessage records;
     EXPECT_FALSE(Decode(whole, question));
     EXPECT_FALSE(Decode(whole, confirmation));
-    EXPECT_FALSE(Decode(Encode(Question{kDeviceId}), confirmation));
+    EXPECT_FALSE(Decode(Encode(Question{MakeTrip(), {}}), confirmation));
     EXPECT_FALSE(Decode(Encode(Confirmation{}), question));
     EXPECT_FALSE(Decode(Encode(Confirmation{}), records));
 }
@@ -91,10 +99,17 @@ TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {
 TEST(RadioMessage, RefusesAStatusThatDoesNotExist) {
     for (const std::uint8_t status : std::array<std::uint8_t, 3>{0x05, 0x28, 0x80}) {
         Message message = Encode(MakeRecords(5, 5, 1));
-        message.bytes[message.size - 1] = status;
+        message.bytes[message.size - 2] = status;
         RecordsMessage records;
         EXPECT_FALSE(Decode(message, records)) << int{status};
     }
+}
+
+TEST(RadioMessage, RefusesAnAlarmThatDoesNotExist) {
+    Message message = Encode(MakeRecords(5, 5, 1));
+    message.bytes[message.size - 1] = 4;
+    RecordsMessage records;
+    EXPECT_FALSE(Decode(message, records));
 }
 
 TEST(RadioMessage, RefusesAGapThatGoesBack) {

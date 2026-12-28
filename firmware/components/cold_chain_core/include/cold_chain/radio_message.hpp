@@ -6,6 +6,7 @@
 
 #include "cold_chain/radio.hpp"
 #include "cold_chain/record.hpp"
+#include "cold_chain/trip.hpp"
 
 namespace cold_chain {
 
@@ -18,9 +19,10 @@ HashTag TagOf(const Digest& hash);
 // How many records fit in one message without making it take longer than a second.
 inline constexpr std::size_t kRecordsPerMessage = 10;
 
-// From the device: which record do you need?
+// From the device: this is my trip. Which record do you need?
 struct Question {
-    std::uint64_t device_id = 0;
+    Trip trip;
+    HashTag trip_tag{};  // of the hash of the trip, so that a damaged message is noticed
 };
 
 // From the device: consecutive records, oldest first.

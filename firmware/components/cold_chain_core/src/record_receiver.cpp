@@ -19,14 +19,29 @@ bool RecordReceiver::Listen(std::uint32_t timeout_ms) {
 bool RecordReceiver::Handle(const Message& message) {
     Question question;
     if (Decode(message, question)) {
-        return question.device_id == device_id_;
+        return question.trip.device_id == device_id_ && OpenTrip(question);
     }
     RecordsMessage records;
-    if (!Decode(message, records) || records.device_id != device_id_) {
+    if (!open_ || !Decode(message, records) || records.device_id != device_id_) {
         return false;
     }
     // For another position, the answer tells the device where to continue.
     return records.expected != position_.next_sequence || SaveAll(records);
+}
+
+bool RecordReceiver::OpenTrip(const Question& question) {
+    Digest hash{};
+    if (!HashTrip(question.trip, sha256_, hash) || TagOf(hash) != question.trip_tag) {
+        return false;
+    }
+    if (open_ && hash == trip_hash_) {
+        return true;
+    }
+    ReceivedUpTo position{0, hash};
+    open_ = records_.Open(question.trip, hash, position);
+    trip_hash_ = hash;
+    position_ = position;
+    return open_;
 }
 
 bool RecordReceiver::SaveAll(const RecordsMessage& message) {
@@ -35,8 +50,10 @@ bool RecordReceiver::SaveAll(const RecordsMessage& message) {
 
     // First everything is checked, and only then is anything saved.
     std::array<RecordBytes, kRecordsPerMessage> encoded;
+    std::array<Digest, kRecordsPerMessage> previous;
     Digest last = before;
     for (std::size_t i = 0; i < message.count; ++i) {
+        previous[i] = last;
         if (!EncodeRecord(message.records[i], last, sha256_, encoded[i])) {
             return false;
         }
@@ -47,7 +64,7 @@ bool RecordReceiver::SaveAll(const RecordsMessage& message) {
     }
     for (std::size_t i = 0; i < message.count; ++i) {
         const Record& record = message.records[i];
-        if (!records_.Save(record, encoded[i])) {
+        if (!records_.Save(encoded[i], previous[i])) {
             break;
         }
         position_ = {record.sequence + 1, StoredHash(encoded[i])};

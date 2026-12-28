@@ -23,12 +23,12 @@ struct LogSummary {
     std::uint32_t damaged_slots = 0;  // stored records that changed afterwards
 };
 
-// A place in the log, just after the last record that was read from it. A new one starts at the
-// oldest record.
+// A place in the log, just after the last record that was read from it. RecordLog::Begin gives the
+// one before the oldest record.
 struct LogCursor {
     std::size_t next_slot = 0;
     std::uint32_t next_sequence = 0;
-    Digest last_hash{};  // all zero before the first record
+    Digest last_hash{};
 };
 
 // A record with the hash it was linked to. That is the hash of the record before it, or of a
@@ -57,8 +57,12 @@ public:
     // `flash` must outlive the log.
     RecordLog(FlashDevice& flash, Sha256 sha256) : flash_(flash), sha256_(sha256) {}
 
-    // Finds the end of the log. Call after every start, before anything else.
-    LogStatus Mount();
+    // Finds the end of the log. Call after every start, before anything else. `start` is what the
+    // first record is linked to: the hash of the trip.
+    LogStatus Mount(const Digest& start = {});
+
+    // Whether the log holds a record that is linked to `start`. Works without Mount.
+    LogStatus HasRecordAfter(const Digest& start, bool& found);
 
     // After kFlashError or kNotVerified, call Mount before appending again. The reading may or may
     // not have been stored; appending it a second time is safe.
@@ -66,6 +70,8 @@ public:
 
     // Passes every intact record to `sink`, oldest first.
     LogStatus ForEach(RecordSink& sink);
+
+    LogCursor Begin() const { return {0, 0, start_}; }
 
     // Reads the next intact record after `cursor` and moves the cursor past it. Leaves `found` false
     // and the cursor where it was if there is none yet. A cursor stays valid until EraseAll.
@@ -83,7 +89,7 @@ private:
     struct State {
         std::size_t next_slot = 0;
         std::uint32_t next_sequence = 0;
-        Digest last_hash{};  // all zero before the first record
+        Digest last_hash{};
         LogSummary summary;
     };
 
@@ -91,6 +97,7 @@ private:
 
     FlashDevice& flash_;
     Sha256 sha256_;
+    Digest start_{};
     State state_;
     bool mounted_ = false;
 };

@@ -17,8 +17,8 @@ std::uint32_t At(std::uint8_t spreading_factor, std::size_t size) {
 TEST(Lora, CC09_AirtimeMatchesTheFormula) {
     EXPECT_EQ(At(7, 51), 102'656U);
     EXPECT_EQ(At(9, 9), 144'384U);
-    EXPECT_EQ(At(9, 34), 246'784U);
-    EXPECT_EQ(At(9, 151), 779'264U);
+    EXPECT_EQ(At(9, 35), 246'784U);
+    EXPECT_EQ(At(9, 161), 820'224U);
     EXPECT_EQ(At(10, 51), 616'448U);
 }
 

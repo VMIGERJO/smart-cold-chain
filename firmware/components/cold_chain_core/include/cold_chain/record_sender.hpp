@@ -7,6 +7,7 @@
 #include "cold_chain/radio.hpp"
 #include "cold_chain/radio_message.hpp"
 #include "cold_chain/record_log.hpp"
+#include "cold_chain/trip.hpp"
 
 namespace cold_chain {
 
@@ -26,14 +27,16 @@ enum class SendStatus {
 class RecordSender {
 public:
     // The references must outlive the sender.
-    RecordSender(RecordLog& log, Radio& radio, Clock& clock, const LoraSettings& lora,
-                 std::uint64_t device_id)
+    RecordSender(RecordLog& log, Radio& radio, Clock& clock, const LoraSettings& lora)
         : log_(log),
           radio_(radio),
           clock_(clock),
           lora_(lora),
-          device_id_(device_id),
           duty_cycle_(kDutyCyclePermille, clock.NowMicros()) {}
+
+    // The trip that the log is mounted for, and its hash. Call after every start and for every new
+    // trip, before Run. The airtime that was used stays used.
+    void SetTrip(const Trip& trip, const Digest& hash);
 
     // Sends what the gateway does not have yet, as far as the duty cycle allows. Call it after each
     // new record. A second call for the same record is safe.
@@ -41,6 +44,9 @@ public:
 
     // The gateway has confirmed all records before this one. Zero after a start, until it answers.
     std::uint32_t ConfirmedUpTo() const { return confirmed_.next_sequence; }
+
+    // Whether the log can be erased without losing a record that nobody else has.
+    bool AllConfirmed() const { return confirmed_.next_sequence == log_.NextSequence(); }
 
 private:
     // Sends one message and handles the answer. Returns kUpToDate if an answer came.
@@ -53,7 +59,8 @@ private:
     Radio& radio_;
     Clock& clock_;
     LoraSettings lora_;
-    std::uint64_t device_id_;
+    Trip trip_;
+    HashTag trip_tag_{};
     DutyCycle duty_cycle_;
     LogCursor confirmed_;
     bool gateway_known_ = false;

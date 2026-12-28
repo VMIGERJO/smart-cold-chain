@@ -2,11 +2,14 @@
 // The radios are simulated.
 #include <gtest/gtest.h>
 
+#include <map>
 #include <optional>
 #include <random>
+#include <tuple>
 
 #include "cold_chain/record_receiver.hpp"
 #include "cold_chain/record_sender.hpp"
+#include "cold_chain/trip_keeper.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_radio.hpp"
@@ -23,10 +26,25 @@ constexpr std::uint64_t kAllowed = 36 * kSecond;
 
 class SavedRecords : public ReceivedRecords {
 public:
-    bool Save(const Record& record, const RecordBytes& bytes) override {
-        if (full) {
+    bool Open(const Trip& trip, const Digest& hash, ReceivedUpTo& position) override {
+        if (hash != trip_hash) {
+            other_trips[trip_hash] = {records, last_hash};
+            std::tie(records, last_hash) = other_trips[hash];
+            trip_hash = hash;
+        }
+        trips.push_back(trip);
+        if (!records.empty()) {
+            position = Position();
+        }
+        return !full;
+    }
+    bool Save(const RecordBytes& bytes, const Digest& previous) override {
+        Record record;
+        if (full || !DecodeRecord(bytes, record)) {
             return false;
         }
+        const Digest& expected = records.empty() ? trip_hash : last_hash;
+        EXPECT_EQ(previous == expected, record.sequence == Position().next_sequence);
         records.push_back(record);
         last_hash = StoredHash(bytes);
         return true;
@@ -35,8 +53,11 @@ public:
         return records.empty() ? ReceivedUpTo{} : ReceivedUpTo{records.back().sequence + 1, last_hash};
     }
 
-    std::vector<Record> records;
+    std::vector<Record> records;  // of the open trip
     Digest last_hash{};
+    Digest trip_hash{};
+    std::map<Digest, std::pair<std::vector<Record>, Digest>> other_trips;
+    std::vector<Trip> trips;  // each time that one was opened
     bool full = false;
 };
 
@@ -45,7 +66,7 @@ class Link {
 public:
     explicit Link(std::uint32_t seed = 1, std::size_t sectors = 64)
         : flash(sectors * kSectorSize, seed), air(lora, seed) {
-        StartDevice();
+        StartTrip();
         StartGateway();
         air.OnDeviceListens([this] {
             if (receiver) {
@@ -59,11 +80,19 @@ public:
         flash.RestorePower();
         sender.reset();
         log.emplace(flash, HostSha256);
-        ASSERT_EQ(log->Mount(), LogStatus::kOk);
-        sender.emplace(*log, device_radio, air, lora, kDeviceId);
+        keeper.emplace(trip_flash, *log, HostSha256);
+        ASSERT_EQ(keeper->Resume(), TripStatus::kOk);
+        sender.emplace(*log, device_radio, air, lora);
+        sender->SetTrip(keeper->Current(), keeper->Hash());
+    }
+    void StartTrip() {
+        log.emplace(flash, HostSha256);
+        keeper.emplace(trip_flash, *log, HostSha256);
+        ASSERT_EQ(keeper->Start(MakeTrip()), TripStatus::kOk);
+        StartDevice();
     }
     void StartGateway() {
-        receiver.emplace(gateway_radio, air, saved, HostSha256, lora, kDeviceId, saved.Position());
+        receiver.emplace(gateway_radio, air, saved, HostSha256, lora, kDeviceId);
     }
 
     SendStatus Minute() {
@@ -99,11 +128,13 @@ public:
 
     LoraSettings lora;
     SimulatedFlash flash;
+    SimulatedFlash trip_flash{2 * kSectorSize, 7};
     SimulatedAir air;
     SimulatedRadio device_radio{air, SimulatedAir::kDevice};
     SimulatedRadio gateway_radio{air, SimulatedAir::kGateway};
     SavedRecords saved;
     std::optional<RecordLog> log;
+    std::optional<TripKeeper> keeper;
     std::optional<RecordSender> sender;
     std::optional<RecordReceiver> receiver;
     std::uint32_t n = 0;
@@ -112,7 +143,9 @@ public:
 
 TEST(RadioLink, CC05_EveryRecordArrivesWithinItsMinute) {
     Link link;
-    for (int minute = 1; minute <= 600; ++minute) {
+    // In its first minute a device has saved enough airtime for its question, but not for a record.
+    EXPECT_EQ(link.Minute(), SendStatus::kNoAirtime);
+    for (int minute = 2; minute <= 600; ++minute) {
         ASSERT_EQ(link.Minute(), SendStatus::kUpToDate) << minute;
         ASSERT_EQ(link.saved.records.size(), static_cast<std::size_t>(minute));
     }
@@ -293,17 +326,59 @@ TEST(RadioLink, CC05_NoticesThatTheLastRecordDisappeared) {
     EXPECT_EQ(link.saved.records.size(), 10U);
 }
 
-// Otherwise the records of a new trip could be taken for ones that the gateway already has.
-TEST(RadioLink, CC05_DoesNotMixTwoLogs) {
+// After an erase the numbers start at zero again, but the trip is another one.
+TEST(RadioLink, CC05_ANewTripIsSentAndTheOldOneStays) {
+    Link link;
+    link.Minutes(10);
+    EXPECT_TRUE(link.sender->AllConfirmed());
+    const Digest first_trip = link.keeper->Hash();
+    link.n = 500;
+    ASSERT_NO_FATAL_FAILURE(link.StartTrip());
+    EXPECT_EQ(link.Minutes(5), SendStatus::kUpToDate);
+    link.ExpectNoGaps();
+    EXPECT_EQ(link.saved.records.size(), 5U);
+    EXPECT_EQ(link.saved.records[0].reading, MakeReading(500));
+    EXPECT_EQ(link.saved.trips.back(), link.keeper->Current());
+    EXPECT_EQ(link.saved.trips.back().number, 2U);
+    const auto& old_records = link.saved.other_trips[first_trip].first;
+    ASSERT_EQ(old_records.size(), 10U);
+    EXPECT_EQ(old_records[9].reading, MakeReading(9));
+}
+
+// The log is erased, but the device still thinks that it is on the same trip.
+TEST(RadioLink, CC05_NoticesALogThatDisappeared) {
     Link link;
     link.Minutes(10);
     ASSERT_EQ(link.log->EraseAll(), LogStatus::kOk);
-    link.n = 500;
     ASSERT_NO_FATAL_FAILURE(link.StartDevice());
     EXPECT_EQ(link.Minutes(5), SendStatus::kDisagrees);
-    EXPECT_EQ(link.Minutes(30), SendStatus::kDisagrees);
     EXPECT_EQ(link.saved.records.size(), 10U);
-    EXPECT_EQ(link.sender->ConfirmedUpTo(), 0U);
+}
+
+TEST(RadioLink, CC05_KnowsWhetherErasingWouldLoseRecords) {
+    Link link;
+    link.Minutes(3);
+    EXPECT_TRUE(link.sender->AllConfirmed());
+    link.air.SetInReach(false);
+    link.Minutes(1);
+    EXPECT_FALSE(link.sender->AllConfirmed());
+    // After a restart it doesn't know, so it must not say yes.
+    ASSERT_NO_FATAL_FAILURE(link.StartDevice());
+    EXPECT_FALSE(link.sender->AllConfirmed());
+    link.air.SetInReach(true);
+    link.Minutes(2);
+    EXPECT_TRUE(link.sender->AllConfirmed());
+}
+
+// A gateway that starts again has no trip open, and refuses records until it hears which one it is.
+TEST(RadioLink, CC05_RestartedGatewayOpensTheTripAgain) {
+    Link link;
+    link.Minutes(5);
+    link.StartGateway();
+    EXPECT_EQ(link.Minute(), SendStatus::kNoAnswer);
+    EXPECT_EQ(link.saved.records.size(), 5U);
+    EXPECT_EQ(link.Minute(), SendStatus::kUpToDate);
+    link.ExpectNoGaps();
 }
 
 // Several devices can share the frequency, so both sides hear messages that are not for them.
@@ -311,7 +386,11 @@ TEST(RadioLink, IgnoresOtherDevices) {
     Link link;
     link.Minutes(2);
     const std::size_t before = link.air.Transmissions().size();
-    link.device_radio.Send(Encode(Question{kDeviceId + 1}));
+    Trip other = link.keeper->Current();
+    ++other.device_id;
+    Digest other_hash{};
+    ASSERT_TRUE(HashTrip(other, HostSha256, other_hash));
+    link.device_radio.Send(Encode(Question{other, TagOf(other_hash)}));
     EXPECT_FALSE(link.receiver->Listen(0));
 
     RecordsMessage records;
@@ -358,7 +437,8 @@ TEST(RadioLink, CC09_GatewayStopsAnsweringBeforeItsLimit) {
     Link link;
     for (int second = 0; second < 2 * 3600; ++second) {
         link.air.Advance(kSecond);
-        link.device_radio.Send(Encode(Question{kDeviceId}));
+        link.device_radio.Send(
+            Encode(Question{link.keeper->Current(), TagOf(link.keeper->Hash())}));
         EXPECT_TRUE(link.receiver->Listen(0));
     }
     EXPECT_LE(link.air.BusiestHour(SimulatedAir::kGateway), kAllowed);

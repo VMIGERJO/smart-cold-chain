@@ -24,23 +24,29 @@ add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wsh
 
 set(CORE firmware/components/cold_chain_core)
 add_library(cold_chain_core
+  ${CORE}/src/alarm.cpp
   ${CORE}/src/calibration.cpp
   ${CORE}/src/calibration_store.cpp
   ${CORE}/src/ds18b20.cpp
   ${CORE}/src/duty_cycle.cpp
+  ${CORE}/src/host_records.cpp
   ${CORE}/src/lora.cpp
   ${CORE}/src/radio_message.cpp
   ${CORE}/src/record.cpp
   ${CORE}/src/record_log.cpp
   ${CORE}/src/record_receiver.cpp
-  ${CORE}/src/record_sender.cpp)
+  ${CORE}/src/record_sender.cpp
+  ${CORE}/src/trip.cpp
+  ${CORE}/src/trip_keeper.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 
 add_executable(cold_chain_tests
+  tests/alarm_test.cpp
   tests/calibration_store_test.cpp
   tests/calibration_test.cpp
   tests/ds18b20_test.cpp
   tests/duty_cycle_test.cpp
+  tests/host_records_test.cpp
   tests/lora_test.cpp
   tests/power_cut_test.cpp
   tests/radio_link_test.cpp
@@ -51,7 +57,9 @@ add_executable(cold_chain_tests
   tests/simulated_flash.cpp
   tests/simulated_flash_test.cpp
   tests/simulated_probes.cpp
-  tests/simulated_radio.cpp)
+  tests/simulated_radio.cpp
+  tests/trip_keeper_test.cpp
+  tests/trip_test.cpp)
 target_link_libraries(cold_chain_tests PRIVATE cold_chain_core GTest::gtest_main)
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)

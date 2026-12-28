@@ -17,6 +17,7 @@ Record Example() {
     record.reading.device_id = 0xDE300000000001;  // invented
     record.reading.load = {-1025, SensorStatus::kOk, 0x0203};
     record.reading.air = {0, SensorStatus::kChecksumError};
+    record.reading.alarm = Alarm::kTooCold;
     return record;
 }
 }  // namespace
@@ -45,7 +46,7 @@ TEST(Record, CC06_LayoutIsFixed) {
     RecordBytes bytes{};
     ASSERT_TRUE(EncodeRecord(Example(), Digest{}, HostSha256, bytes));
     const std::array<std::uint8_t, 32> expected{
-        0xCC, 0x02, 0x01, 0x00,                          // marker, version, flags, spare
+        0xCC, 0x03, 0x01, 0x01,                          // marker, version, flags, alarm
         0x04, 0x03, 0x02, 0x01,                          // sequence, lowest byte first
         0x06, 0x8D, 0x32, 0x6B,                          // time
         0x01, 0x00, 0x00, 0x00, 0x00, 0x30, 0xDE, 0x00,  // device
@@ -65,23 +66,43 @@ TEST(Record, CC06_HashDependsOnPreviousRecord) {
     EXPECT_NE(StoredHash(first), StoredHash(second));
 }
 
-// Version 1 had no calibration numbers. Its bytes there were always zero, so "not calibrated".
-TEST(Record, CC05_StillReadsVersion1) {
-    Record record = Example();
-    record.reading.load.calibration = 0;
-    RecordBytes bytes{};
-    ASSERT_TRUE(EncodeRecord(record, Digest{}, HostSha256, bytes));
-    bytes[1] = 1;
-    Record decoded;
-    ASSERT_TRUE(DecodeRecord(bytes, decoded));
-    EXPECT_EQ(decoded.reading, record.reading);
+// Version 2 had no alarm, and version 1 no calibration numbers either. Those bytes were always zero.
+TEST(Record, CC05_StillReadsOlderVersions) {
+    for (const std::uint8_t version : {std::uint8_t{1}, std::uint8_t{2}}) {
+        Record record = Example();
+        record.reading.alarm = Alarm::kNone;
+        record.reading.load.calibration = version == 1 ? std::uint16_t{0} : std::uint16_t{7};
+        RecordBytes bytes{};
+        ASSERT_TRUE(EncodeRecord(record, Digest{}, HostSha256, bytes));
+        bytes[1] = version;
+        Record decoded;
+        ASSERT_TRUE(DecodeRecord(bytes, decoded));
+        EXPECT_EQ(decoded.reading, record.reading);
+    }
 }
 
 TEST(Record, RejectsUnknownVersion) {
     RecordBytes bytes{};
     ASSERT_TRUE(EncodeRecord(Example(), Digest{}, HostSha256, bytes));
-    ++bytes[1];
     Record decoded;
+    for (const std::uint8_t version : {std::uint8_t{0}, std::uint8_t{4}, std::uint8_t{255}}) {
+        bytes[1] = version;
+        EXPECT_FALSE(DecodeRecord(bytes, decoded));
+    }
+}
+
+TEST(Record, CC06_KeepsEveryAlarmAndRejectsOthers) {
+    RecordBytes bytes{};
+    Record decoded;
+    for (const Alarm alarm :
+         {Alarm::kNone, Alarm::kTooCold, Alarm::kTooWarm, Alarm::kNoReading}) {
+        Record record = Example();
+        record.reading.alarm = alarm;
+        ASSERT_TRUE(EncodeRecord(record, Digest{}, HostSha256, bytes));
+        ASSERT_TRUE(DecodeRecord(bytes, decoded));
+        EXPECT_EQ(decoded.reading.alarm, alarm);
+    }
+    bytes[3] = 4;
     EXPECT_FALSE(DecodeRecord(bytes, decoded));
 }
 

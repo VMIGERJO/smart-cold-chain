@@ -11,6 +11,7 @@ namespace {
 constexpr std::size_t kMarkerOffset = 0;
 constexpr std::size_t kVersionOffset = 1;
 constexpr std::size_t kFlagsOffset = 2;
+constexpr std::size_t kAlarmOffset = 3;
 constexpr std::size_t kSequenceOffset = 4;
 constexpr std::size_t kTimeOffset = 8;
 constexpr std::size_t kDeviceOffset = 12;
@@ -20,8 +21,9 @@ constexpr std::size_t kLoadCalibrationOffset = 28;
 constexpr std::size_t kAirCalibrationOffset = 30;
 
 constexpr std::uint8_t kMarker = 0xCC;
-constexpr std::uint8_t kVersion = 2;
-// The same without calibration numbers: those bytes are zero, which means not calibrated.
+constexpr std::uint8_t kVersion = 3;
+// Older versions differ only in bytes that were still zero: version 2 has no alarm, and version 1
+// has no calibration numbers either.
 constexpr std::uint8_t kFirstVersion = 1;
 constexpr std::uint8_t kClockWasSet = 0x01;
 
@@ -47,6 +49,7 @@ bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, R
     out[kMarkerOffset] = kMarker;
     out[kVersionOffset] = kVersion;
     out[kFlagsOffset] = record.reading.clock_was_set ? kClockWasSet : std::uint8_t{0};
+    out[kAlarmOffset] = static_cast<std::uint8_t>(record.reading.alarm);
     PutNumber(out, kSequenceOffset, record.sequence);
     PutNumber(out, kTimeOffset, record.reading.unix_seconds);
     PutNumber(out, kDeviceOffset, record.reading.device_id);
@@ -78,9 +81,12 @@ bool ComputeHash(const RecordBytes& bytes, const Digest& previous, Sha256 sha256
 
 bool DecodeRecord(const RecordBytes& bytes, Record& out) {
     const std::uint8_t version = bytes[kVersionOffset];
-    if (bytes[kMarkerOffset] != kMarker || (version != kVersion && version != kFirstVersion)) {
+    if (bytes[kMarkerOffset] != kMarker || version < kFirstVersion ||
+        version > kVersion ||
+        bytes[kAlarmOffset] > static_cast<std::uint8_t>(Alarm::kNoReading)) {
         return false;
     }
+    out.reading.alarm = static_cast<Alarm>(bytes[kAlarmOffset]);
     out.sequence = GetNumber<std::uint32_t>(bytes, kSequenceOffset);
     out.reading.unix_seconds = GetNumber<std::uint32_t>(bytes, kTimeOffset);
     out.reading.clock_was_set = (bytes[kFlagsOffset] & kClockWasSet) != 0;

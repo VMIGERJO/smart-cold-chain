@@ -11,8 +11,9 @@ bool IsBlank(const RecordBytes& bytes) {
 
 }  // namespace
 
-LogStatus RecordLog::Mount() {
+LogStatus RecordLog::Mount(const Digest& start) {
     mounted_ = false;
+    start_ = start;
     State state;
     const LogStatus status = Scan(state, nullptr);
     if (status == LogStatus::kOk) {
@@ -41,7 +42,8 @@ LogStatus RecordLog::ForEach(RecordSink& sink) {
 LogStatus RecordLog::Scan(State& state, RecordSink* sink) {
     std::uint32_t undecided = 0;
     std::uint32_t blanks = 0;
-    Digest slot_before{};
+    state.last_hash = start_;
+    Digest slot_before = start_;
 
     for (std::size_t slot = 0; slot < CapacitySlots(); ++slot) {
         RecordBytes bytes{};
@@ -86,6 +88,25 @@ LogStatus RecordLog::Scan(State& state, RecordSink* sink) {
         }
     }
     state.summary.torn_slots += undecided;
+    return LogStatus::kOk;
+}
+
+LogStatus RecordLog::HasRecordAfter(const Digest& start, bool& found) {
+    found = false;
+    for (std::size_t slot = 0; slot < CapacitySlots() && !found; ++slot) {
+        RecordBytes bytes{};
+        if (!flash_.Read(slot * kRecordSize, bytes.data(), bytes.size())) {
+            return LogStatus::kFlashError;
+        }
+        Digest hash{};
+        if (IsBlank(bytes)) {
+            continue;
+        }
+        if (!ComputeHash(bytes, start, sha256_, hash)) {
+            return LogStatus::kHashError;
+        }
+        found = hash == StoredHash(bytes);
+    }
     return LogStatus::kOk;
 }
 
@@ -160,6 +181,7 @@ LogStatus RecordLog::EraseAll() {
         }
     }
     state_ = State{};
+    state_.last_hash = start_;
     mounted_ = true;
     return LogStatus::kOk;
 }

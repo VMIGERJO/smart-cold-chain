@@ -7,15 +7,20 @@
 namespace cold_chain {
 namespace {
 
-// The first byte: version 1 of these messages in the high half, the kind in the low half.
-constexpr std::uint8_t kQuestion = 0x11;
-constexpr std::uint8_t kRecords = 0x12;
-constexpr std::uint8_t kRecordsAfterGap = 0x13;
-constexpr std::uint8_t kConfirmation = 0x14;
+// The first byte: version 2 of these messages in the high half, the kind in the low half.
+constexpr std::uint8_t kQuestion = 0x21;
+constexpr std::uint8_t kRecords = 0x22;
+constexpr std::uint8_t kRecordsAfterGap = 0x23;
+constexpr std::uint8_t kConfirmation = 0x24;
 
-// Every message starts with its kind and the device.
+// Every message starts with its kind, and all but the question continue with the device.
 constexpr std::size_t kDeviceOffset = 1;
-constexpr std::size_t kQuestionSize = 9;
+
+// A question is the kind, the trip without the bytes that are always zero, and the tag.
+constexpr std::size_t kTripOffset = 1;
+constexpr std::size_t kSentTripSize = 26;
+constexpr std::size_t kTripTagOffset = kTripOffset + kSentTripSize;
+constexpr std::size_t kQuestionSize = kTripTagOffset + 8;
 
 constexpr std::size_t kExpectedOffset = 9;
 constexpr std::size_t kTagOffset = 13;
@@ -27,13 +32,14 @@ constexpr std::size_t kFirstOffset = 21;
 constexpr std::size_t kPreviousOffset = 25;
 constexpr std::size_t kRecordsAfterGapOffset = 57;
 
-// One record takes 13 bytes, because the device and the sequence number are known.
+// One record takes 14 bytes, because the device and the sequence number are known.
 constexpr std::size_t kLoadOffset = 4;
 constexpr std::size_t kAirOffset = 6;
 constexpr std::size_t kLoadCalibrationOffset = 8;
 constexpr std::size_t kAirCalibrationOffset = 10;
 constexpr std::size_t kStatusOffset = 12;
-constexpr std::size_t kPackedSize = 13;
+constexpr std::size_t kAlarmOffset = 13;
+constexpr std::size_t kPackedSize = 14;
 
 // The status byte: three bits for each probe, then one for the clock.
 constexpr unsigned kAirShift = 3;
@@ -76,6 +82,7 @@ void PutReading(Message& message, std::size_t offset, const Reading& reading) {
         static_cast<std::uint8_t>(static_cast<unsigned>(reading.load.status) |
                                   static_cast<unsigned>(reading.air.status) << kAirShift |
                                   (reading.clock_was_set ? kClockWasSet : 0U));
+    bytes[offset + kAlarmOffset] = static_cast<std::uint8_t>(reading.alarm);
 }
 
 bool GetReading(const Message& message, std::size_t offset, Reading& reading) {
@@ -84,11 +91,14 @@ bool GetReading(const Message& message, std::size_t offset, Reading& reading) {
     const unsigned load_status = status & kStatusMask;
     const unsigned air_status = (status >> kAirShift) & kStatusMask;
     constexpr auto kLastStatus = static_cast<unsigned>(SensorStatus::kNotMeasured);
-    if ((status & kUnusedBits) != 0 || load_status > kLastStatus || air_status > kLastStatus) {
+    const std::uint8_t alarm = bytes[offset + kAlarmOffset];
+    if ((status & kUnusedBits) != 0 || load_status > kLastStatus || air_status > kLastStatus ||
+        alarm > static_cast<std::uint8_t>(Alarm::kNoReading)) {
         return false;
     }
     reading.unix_seconds = GetNumber<std::uint32_t>(bytes, offset);
     reading.clock_was_set = (status & kClockWasSet) != 0;
+    reading.alarm = static_cast<Alarm>(alarm);
     reading.load = {
         static_cast<std::int16_t>(GetNumber<std::uint16_t>(bytes, offset + kLoadOffset)),
         static_cast<SensorStatus>(load_status),
@@ -109,15 +119,23 @@ HashTag TagOf(const Digest& hash) {
 }
 
 Message Encode(const Question& question) {
-    return Start(kQuestion, question.device_id, kQuestionSize);
+    Message message;
+    message.size = kQuestionSize;
+    message.bytes[0] = kQuestion;
+    const TripBytes trip = EncodeTrip(question.trip);
+    std::copy_n(trip.begin(), kSentTripSize, message.bytes.begin() + kTripOffset);
+    PutBytes(message, kTripTagOffset, question.trip_tag);
+    return message;
 }
 
 bool Decode(const Message& message, Question& out) {
     if (!Is(message, kQuestion, kQuestionSize)) {
         return false;
     }
-    out.device_id = GetNumber<std::uint64_t>(message.bytes, kDeviceOffset);
-    return true;
+    TripBytes trip{};
+    std::copy_n(message.bytes.begin() + kTripOffset, kSentTripSize, trip.begin());
+    GetBytes(message, kTripTagOffset, out.trip_tag);
+    return DecodeTrip(trip, out.trip);
 }
 
 Message Encode(const Confirmation& confirmation) {

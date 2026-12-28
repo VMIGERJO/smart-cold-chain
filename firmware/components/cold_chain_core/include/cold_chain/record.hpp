@@ -37,17 +37,27 @@ struct SensorReading {
     }
 };
 
-// What the device measured at one moment (CC-06).
+// What the device warned about. Stored in flash: add values, never renumber them.
+enum class Alarm : std::uint8_t {
+    kNone = 0,
+    kTooCold = 1,
+    kTooWarm = 2,
+    kNoReading = 3,  // the load probe keeps failing, so nobody knows the temperature
+};
+
+// What the device measured at one moment, and whether it gave an alarm (CC-06).
 struct Reading {
     std::uint32_t unix_seconds = 0;
     bool clock_was_set = false;  // false: unix_seconds counts from power-on instead
     std::uint64_t device_id = 0;
     SensorReading load;
     SensorReading air;
+    Alarm alarm = Alarm::kNone;
 
     bool operator==(const Reading& other) const {
         return unix_seconds == other.unix_seconds && clock_was_set == other.clock_was_set &&
-               device_id == other.device_id && load == other.load && air == other.air;
+               device_id == other.device_id && load == other.load && air == other.air &&
+               alarm == other.alarm;
     }
 };
 
