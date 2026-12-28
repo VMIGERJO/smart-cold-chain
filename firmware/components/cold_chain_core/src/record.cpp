@@ -42,7 +42,7 @@ void PutSensor(RecordBytes& bytes, std::size_t offset, const SensorReading& sens
 
 bool GetSensor(const RecordBytes& bytes, std::size_t offset, SensorReading& sensor) {
     const std::uint8_t status = bytes[offset + 2];
-    if (status > static_cast<std::uint8_t>(SensorStatus::kChecksumError)) {
+    if (status > static_cast<std::uint8_t>(SensorStatus::kNotMeasured)) {
         return false;
     }
     sensor.centi_celsius = static_cast<std::int16_t>(GetNumber<std::uint16_t>(bytes, offset));

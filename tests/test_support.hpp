@@ -2,7 +2,12 @@
 
 #include <vector>
 
+#include "cold_chain/ds18b20.hpp"
 #include "cold_chain/record_log.hpp"
+
+// Invented probe numbers. 0x28 is the family code of the DS18B20.
+inline constexpr cold_chain::ProbeId kLoadProbe{0x28, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD0};
+inline constexpr cold_chain::ProbeId kAirProbe{0x28, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD1};
 
 class Collector : public cold_chain::RecordSink {
 public:

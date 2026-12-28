@@ -15,9 +15,10 @@ using Sha256 = bool (*)(const std::uint8_t* data, std::size_t size, Digest& out)
 // Stored in flash: add values, never renumber them.
 enum class SensorStatus : std::uint8_t {
     kOk = 0,
-    kMissing = 1,
-    kOutOfRange = 2,
-    kChecksumError = 3,
+    kMissing = 1,        // no answer from the sensor
+    kOutOfRange = 2,     // outside what the sensor can measure
+    kChecksumError = 3,  // the answer arrived damaged
+    kNotMeasured = 4,    // the sensor answered, but without a new measurement
 };
 
 struct SensorReading {

@@ -72,3 +72,17 @@ TEST(Record, RejectsUnknownVersion) {
     Record decoded;
     EXPECT_FALSE(DecodeRecord(bytes, decoded));
 }
+
+TEST(Record, CC06_KeepsEverySensorStatus) {
+    for (const SensorStatus status :
+         {SensorStatus::kOk, SensorStatus::kMissing, SensorStatus::kOutOfRange,
+          SensorStatus::kChecksumError, SensorStatus::kNotMeasured}) {
+        Record record = Example();
+        record.reading.load.status = status;
+        RecordBytes bytes{};
+        ASSERT_TRUE(EncodeRecord(record, Digest{}, HostSha256, bytes));
+        Record decoded;
+        ASSERT_TRUE(DecodeRecord(bytes, decoded));
+        EXPECT_EQ(decoded.reading.load.status, status);
+    }
+}

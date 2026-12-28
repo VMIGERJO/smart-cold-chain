@@ -23,16 +23,18 @@ FetchContent_MakeAvailable(googletest)
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
 
 set(CORE firmware/components/cold_chain_core)
-add_library(cold_chain_core ${CORE}/src/record.cpp ${CORE}/src/record_log.cpp)
+add_library(cold_chain_core ${CORE}/src/ds18b20.cpp ${CORE}/src/record.cpp ${CORE}/src/record_log.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 
 add_executable(cold_chain_tests
+  tests/ds18b20_test.cpp
   tests/power_cut_test.cpp
   tests/record_log_test.cpp
   tests/record_test.cpp
   tests/sha256_host.cpp
   tests/simulated_flash.cpp
-  tests/simulated_flash_test.cpp)
+  tests/simulated_flash_test.cpp
+  tests/simulated_probes.cpp)
 target_link_libraries(cold_chain_tests PRIVATE cold_chain_core GTest::gtest_main)
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)

@@ -2,16 +2,17 @@
 
 A battery-powered sensor that travels with blood, vaccines or medicines, stores every reading and warns before a temperature limit is broken.
 
-Status: working on milestone M1. The record log works on simulated flash. The simulated sensors come next. Nothing has run on a real board yet.
+Status: milestone M1 is done in simulation: two simulated probes and a log that survives power cuts. Nothing has run on a real board yet.
 
 - [Design of the record log](docs/record-log.md)
+- [Design of the temperature probes](docs/temperature-probes.md)
 - [M1 test report](docs/test-report-m1.md)
 
 ## Milestones
 
 These need no hardware. Mocks, which are software stand-ins, replace the parts, and every result from a mock is labelled as simulated.
 
-- [ ] M1: Read two simulated sensors, with faults, and log to simulated flash; survive 100 random power cuts
+- [x] M1: Read two simulated sensors, with faults, and log to simulated flash; survive 100 random power cuts
 - [ ] M2: Three-point calibration calculated and stored, tested with invented reference readings
 - [ ] M3: Simulated radio with store-and-forward; no gaps after a one-hour outage, airtime within the duty cycle
 - [ ] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
@@ -39,7 +40,7 @@ These come last, after all milestones. Until its gate is passed, a result that d
 | `firmware/components/esp_platform` | The parts of that logic that need the ESP32: flash and SHA-256 |
 | `firmware/logger` | The M1 program for the board |
 | `firmware/stack_check` | Checks that ESP-IDF, RadioLib and LiteRT build together. Not for a board |
-| `tests` | Tests for a laptop, with simulated flash |
+| `tests` | Tests for a laptop, with simulated flash and probes |
 
 ## Run the tests
 
