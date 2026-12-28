@@ -204,7 +204,7 @@ TEST(PracticeTripTest, Cc02CoversAllProfilesPacksAndLidOpenings) {
         ++profiles[plan.profile];
         pack_weights.insert(plan.box.ice_kg);
         frozen += plan.box.ice_celsius < 0 ? 1 : 0;
-        never_opened += plan.lid_open.empty() ? 1U : 0U;
+        never_opened += plan.lid_open.empty() ? 1 : 0;
         for (const MinutePeriod& period : plan.lid_open) {
             forgotten += period.to - period.from >= 30 ? 1 : 0;
         }
