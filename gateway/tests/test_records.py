@@ -104,3 +104,20 @@ def test_cc05_a_changed_limit_breaks_the_chain() -> None:
     trip = example()
     with pytest.raises(BadDataError):
         read_chain(trip_bytes(high=900), trip.records, trip.gaps)
+
+
+def test_cc05_a_record_after_a_gap_says_so() -> None:
+    # A number is skipped, but the record is linked as if nothing is missing.
+    skipped = TripBuilder()
+    skipped.add()
+    skipped.sequence += 1
+    skipped.add()
+    # A record was replaced, and the next one is linked to the original.
+    replaced = TripBuilder()
+    replaced.add()
+    replaced.last = bytes(32)
+    replaced.add()
+    replaced.gaps[1] = bytes(32)
+    for trip in (skipped, replaced):
+        with pytest.raises(BadDataError, match="not linked"):
+            read_chain(trip.trip, trip.records, trip.gaps)

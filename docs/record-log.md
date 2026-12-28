@@ -13,9 +13,9 @@ Each record is 64 bytes. Numbers are stored lowest byte first.
 | Bytes | Field |
 | --- | --- |
 | 0 | Marker, always `0xCC` |
-| 1 | Layout version, now 2 |
+| 1 | Layout version, now 3 |
 | 2 | Flags: bit 0 is set when the clock had been set |
-| 3 | Spare |
+| 3 | [Alarm](trips.md) after this reading: 0 none, 1 too cold, 2 too warm, 3 no reading |
 | 4-7 | Sequence number |
 | 8-11 | Time in seconds since 1970, or since power-on if the clock was not set |
 | 12-19 | Device ID |
@@ -25,9 +25,9 @@ Each record is 64 bytes. Numbers are stored lowest byte first.
 | 30-31 | The same for the air temperature |
 | 32-63 | SHA-256 of the previous record's hash followed by bytes 0-31 |
 
-Version 1 had zeros in bytes 28-31, so its records are read as not calibrated.
+Version 1 had zeros in bytes 28-31, so its records are read as not calibrated. Versions 1 and 2 had a zero in byte 3.
 
-Because each hash includes the one before, changing a record breaks the link to the next. The size is a multiple of 32 because encrypted flash on the ESP32-S3 is written in blocks of 32 bytes.
+Because each hash includes the one before, changing a record breaks the link to the next. The first record is linked to the hash of its [trip](trips.md). The size is a multiple of 32 because encrypted flash on the ESP32-S3 is written in blocks of 32 bytes.
 
 ## After a restart
 
@@ -45,5 +45,5 @@ Because each hash includes the one before, changing a record breaks the link to 
 ## Known limits
 
 - If the very last record is damaged after it was stored, it looks the same as an unfinished write and is counted as torn. If the record was already sent, the [radio link](radio-link.md) shows the difference.
-- The hashes detect accidents and simple edits. Someone who can rewrite the whole flash can also calculate new hashes. The signed export (M4) has to cover that.
+- The hashes detect accidents and simple edits. Someone who can rewrite the whole flash can also calculate new hashes. The [signed report](gateway.md) covers what has reached the gateway.
 - `Mount` reads the whole partition. How long that takes on the chip, and what it costs in battery at every wake-up, is not measured.

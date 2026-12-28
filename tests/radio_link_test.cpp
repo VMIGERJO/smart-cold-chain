@@ -413,6 +413,15 @@ TEST(RadioLink, IgnoresOtherDevices) {
     EXPECT_EQ(link.sender->ConfirmedUpTo(), 2U);
 }
 
+TEST(RadioLink, CC05_IgnoresAQuestionThatWasDamagedOnTheWay) {
+    Link link;
+    Question question{link.keeper->Current(), TagOf(link.keeper->Hash())};
+    question.trip.limits.high += 1;
+    link.device_radio.Send(Encode(question));
+    EXPECT_FALSE(link.receiver->Listen(1000));
+    EXPECT_TRUE(link.saved.trips.empty());
+}
+
 TEST(RadioLink, CC05_GatewayAnswersOldRecordsWithItsPosition) {
     Link link;
     link.Minutes(5);

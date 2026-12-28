@@ -2,7 +2,7 @@
 
 A battery-powered sensor that travels with blood, vaccines or medicines, stores every reading and warns before a temperature limit is broken.
 
-Status: milestones M1 to M3 are done in simulation: two simulated probes, a log that survives power cuts, a three-point calibration, and a radio link that catches up after an outage. Nothing has run on a real board yet.
+Status: milestones M1 to M4 are done in simulation: two simulated probes, a log that survives power cuts, a three-point calibration, a radio link that catches up after an outage, alarms, and a gateway with a dashboard and signed reports. Nothing has run on a real board yet.
 
 Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the browser, on simulated hardware.
 
@@ -10,9 +10,12 @@ Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the brows
 - [Design of the temperature probes](docs/temperature-probes.md)
 - [Design of the calibration](docs/calibration.md)
 - [Design of the radio link](docs/radio-link.md)
+- [Design of trips and alarms](docs/trips.md)
+- [Design of the gateway and the signed report](docs/gateway.md)
 - [M1 test report](docs/test-report-m1.md)
 - [M2 test report](docs/test-report-m2.md)
 - [M3 test report](docs/test-report-m3.md)
+- [M4 test report](docs/test-report-m4.md)
 
 ## Milestones
 
@@ -21,7 +24,7 @@ These need no hardware. Mocks, which are software stand-ins, replace the parts, 
 - [x] M1: Read two simulated sensors, with faults, and log to simulated flash; survive 100 random power cuts
 - [x] M2: Three-point calibration calculated and stored, tested with invented reference readings
 - [x] M3: Simulated radio with store-and-forward; no gaps after a one-hour outage, airtime within the duty cycle
-- [ ] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
+- [x] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
 - [ ] M5: Practice runs from a heat model, with different loads, ice packs and lid openings
 - [ ] M6: AI model trained on simulated runs and compared with a straight-line trend; the alarm still works when the model fails
 - [ ] M7: Firmware run in Espressif's ESP32-S3 emulator on GitHub, and environmental test plan written
@@ -44,10 +47,12 @@ These come last, after all milestones. Until its gate is passed, a result that d
 | --- | --- |
 | `firmware/components/cold_chain_core` | Device logic in C++17, without hardware calls |
 | `firmware/components/esp_platform` | The parts of that logic that need the ESP32: flash and SHA-256 |
-| `firmware/logger` | The M1 program for the board |
+| `firmware/logger` | The program for the board. It stores records, without sensors or radio so far |
 | `firmware/stack_check` | Checks that ESP-IDF, RadioLib and LiteRT build together. Not for a board |
 | `tests` | Tests for a laptop, with simulated flash, probes and radio |
-| `demo` | The live demo: this code compiled for a browser. See [its README](demo/README.md) |
+| `simulation` | A whole trip as a program: device, radio and gateway board, on simulated parts |
+| `gateway` | Storage, dashboard and signed reports, in Python. See [its README](gateway/README.md) |
+| `demo` | The live demo: this code compiled for a browser, and the screens of the dashboard. See [its README](demo/README.md) |
 
 ## Run the tests
 
@@ -57,6 +62,6 @@ Needs CMake, Ninja and a C++17 compiler. GoogleTest is downloaded on the first b
 cmake -G Ninja -S . -B build && cmake --build build && ctest --test-dir build -j 8
 ```
 
-The firmware is built on GitHub at every push, see `.github/workflows/check.yml`.
+The gateway has its own tests: `gateway/check.sh`, after the build above. The firmware is built on GitHub at every push, see `.github/workflows/check.yml`.
 
 All device names, readings and trips in this repository are invented.

@@ -83,3 +83,11 @@ def test_the_view_says_that_a_trip_is_simulated() -> None:
     assert (shown["profile"], shown["low"], shown["high"]) == ("cold", 200, 800)
     assert shown["readings"][0] == [START + 60, 500, 2100]
     assert shown["readings"][8] == [START + 600, None, 2100]
+
+
+def test_cc02_the_limits_themselves_are_allowed() -> None:
+    trip = TripBuilder()
+    for load in (199, 200, 800, 801):
+        trip.add(load)
+    summary = summary_of(trip)
+    assert (summary["readings_too_cold"], summary["readings_too_warm"]) == (1, 1)
