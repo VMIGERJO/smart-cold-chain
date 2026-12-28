@@ -16,6 +16,17 @@ The flash simulator only lets a write clear bits, stops at any byte and leaves r
 
 To check that the tests can fail, six faults were put in the log one at a time, such as reusing a half-written slot or skipping the hash check. The tests caught all six.
 
+## Firmware build
+
+GitHub builds both programs for the ESP32-S3 at every push, with ESP-IDF 6.0.3.
+
+| Program | Contents | Result |
+| --- | --- | --- |
+| `logger` | The record log on real flash calls | Builds, 166,417 bytes |
+| `stack_check` | The record log with RadioLib 8.0.0 and esp-tflite-micro 1.4.4 | Builds. Not meant to run |
+
+A build shows that the parts fit together, not that they work on a board.
+
 ## Defect found
 
 If a write succeeded but the check after it failed, the next confirmed record was lost at the following restart. A test now covers this, and the log asks to be mounted again after a failed write.
