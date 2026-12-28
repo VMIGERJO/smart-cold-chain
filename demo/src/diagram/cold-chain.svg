@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 390">
+<!-- The drawing of jordivanmigerode.be, from content/portfolio in that repository. The page fills in the data-live texts. -->
+<g data-name="cool-box">
+<path class="line" d="M140 98v-14h100v14"/>
+<rect class="soft" x="40" y="122" width="300" height="220" rx="6"/>
+<rect class="shape" x="62" y="140" width="256" height="180" rx="3"/>
+<rect class="soft" x="32" y="98" width="316" height="26" rx="4"/>
+</g>
+<g data-name="ice-packs">
+<rect class="cold" x="70" y="200" width="32" height="114" rx="3"/>
+<rect class="cold" x="278" y="200" width="32" height="114" rx="3"/>
+<path class="line thin" d="M86 226v18M78 230.5l16 9M94 230.5l-16 9"/>
+<path class="line thin" d="M86 271v18M78 275.5l16 9M94 275.5l-16 9"/>
+<path class="line thin" d="M294 226v18M286 230.5l16 9M302 230.5l-16 9"/>
+<path class="line thin" d="M294 271v18M286 275.5l16 9M302 275.5l-16 9"/>
+</g>
+<g data-name="load">
+<rect class="shape" x="120" y="232" width="42" height="40" rx="2"/><path class="line thin" d="M134 232v10h14v-10"/>
+<rect class="shape" x="166" y="232" width="42" height="40" rx="2"/><path class="line thin" d="M180 232v10h14v-10"/>
+<rect class="shape" x="212" y="232" width="42" height="40" rx="2"/><path class="line thin" d="M226 232v10h14v-10"/>
+<rect class="shape" x="120" y="274" width="42" height="40" rx="2"/><path class="line thin" d="M134 274v10h14v-10"/>
+<rect class="shape" x="166" y="274" width="42" height="40" rx="2"/><path class="line thin" d="M180 274v10h14v-10"/>
+<rect class="shape" x="212" y="274" width="42" height="40" rx="2"/><path class="line thin" d="M226 274v10h14v-10"/>
+</g>
+<text x="138" y="222" text-anchor="middle">Load</text>
+<text x="190" y="372" text-anchor="middle">Cool box</text>
+<g data-part="temperature-probes">
+<g data-name="air-probe">
+<path class="line wire" d="M380 142v-26"/>
+<rect class="probe" x="374" y="96" width="12" height="20" rx="3"/>
+</g>
+<g data-name="load-probe">
+<path class="line wire" d="M356 190H198q-6 0-6 6v44"/>
+<rect class="probe" x="181" y="240" width="12" height="28" rx="3"/>
+</g>
+<path class="lead" d="M184 66v172"/>
+<text x="187" y="38" text-anchor="middle">Temperature probe</text>
+<text class="small" x="386" y="86" text-anchor="middle">Outside air</text>
+<text class="small" data-live="air" x="386" y="67" text-anchor="middle"></text>
+</g>
+<g data-part="calibration">
+<text class="small" x="187" y="57" text-anchor="middle">corrected at three points</text>
+</g>
+<g data-part="record-log">
+<path class="line" d="M440 142V94"/>
+<circle class="solid" cx="440" cy="92" r="5"/>
+<rect class="shape" x="352" y="142" width="110" height="150" rx="6"/>
+<rect class="screen" x="364" y="154" width="86" height="36" rx="2"/>
+<text class="reading" data-live="load" x="407" y="178" text-anchor="middle">4.8 °C</text>
+<path class="line thin" d="M366 210h8M382 210h66"/>
+<path class="line thin" d="M366 224h8M382 224h66"/>
+<path class="line thin" d="M366 238h8M382 238h66"/>
+<path class="line thin" d="M366 252h8M382 252h66"/>
+<path class="line thin" d="M366 266h8M382 266h66"/>
+<text x="354" y="322" text-anchor="start">Logger</text>
+<text class="small" x="354" y="341" text-anchor="start">keeps every reading</text>
+</g>
+<g data-part="radio-link">
+<path class="line wave" d="M462 78a26 26 0 0 1 0 28M478 66a44 44 0 0 1 0 52M494 54a62 62 0 0 1 0 76"/>
+<path class="line" d="M524 100q92 10 124 82"/>
+<path class="solid" d="M653 194l-13-10 14-5z"/>
+<text x="642" y="62" text-anchor="middle">Radio</text>
+<text class="small" x="642" y="81" text-anchor="middle" data-live="radio">waits when the connection is down</text>
+<g data-name="gateway">
+<path class="line" d="M664 250v-44"/>
+<circle class="solid" cx="664" cy="204" r="5"/>
+<rect class="shape" x="600" y="250" width="80" height="42" rx="5"/>
+<circle class="solid" cx="616" cy="271" r="4"/>
+<path class="line thin" d="M630 271h36"/>
+</g>
+<path class="line" d="M680 271h20q8 0 8 8t8 8h8"/>
+<text x="640" y="322" text-anchor="middle">Gateway</text>
+</g>
+<g data-part="dashboard">
+<rect class="shape" x="750" y="120" width="220" height="146" rx="6"/>
+<path class="shape" d="M736 276h248l16 18h-280z"/>
+<rect class="band" x="764" y="172" width="192" height="54"/>
+<path class="line graph" d="M764 212l22-8 20 6 24-14 22 5 24-9 22-4"/>
+<text x="860" y="322" text-anchor="middle">Dashboard</text>
+<text class="small" x="860" y="341" text-anchor="middle">every trip on a laptop</text>
+</g>
+<g data-part="early-warning" class="is-planned">
+<path class="line forecast" d="M898 188l24-13 26-22"/>
+<circle class="probe" cx="950" cy="151" r="6"/>
+<path class="lead" d="M950 84v58"/>
+<text x="950" y="54" text-anchor="middle">Early warning</text>
+<text class="small" x="950" y="73" text-anchor="middle">AI sees a limit coming</text>
+</g>
+<g data-part="alarms">
+<path class="line" d="M984 140h28"/>
+<path class="solid" d="M1024 140l-13-6v12z"/>
+<path class="shape" d="M1046 152q6-6 6-18a12 12 0 0 1 24 0q0 12 6 18z"/>
+<path class="line" d="M1059 158q5 6 10 0M1039 126q-6 8 0 18M1089 126q6 8 0 18"/>
+<text x="1064" y="190" text-anchor="middle">Alarm</text>
+<text class="small" data-live="alarm" x="1064" y="104" text-anchor="middle"></text>
+</g>
+<g data-part="signed-export">
+<path class="line" d="M984 262h34"/>
+<path class="solid" d="M1030 262l-13-6v12z"/>
+<path class="shape" d="M1040 214h54l22 22v82h-76z"/>
+<path class="line thin" d="M1094 214v22h22M1052 250h50M1052 264h50M1052 278h30"/>
+<path class="line graph" d="M1054 302q8-14 12-3t10-2 10 0h14"/>
+<text x="1078" y="346" text-anchor="middle">Signed report</text>
+</g>
+</svg>

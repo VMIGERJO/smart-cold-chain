@@ -1,6 +1,6 @@
 import { Device, Hardware, type Modules, PowerCut } from "./hardware.ts";
 import { checkRestart } from "./check.ts";
-import type { Reading } from "./types.ts";
+import { Profile, type Reading } from "./types.ts";
 
 const SECTORS = 64;
 const RECORD_BYTES = 64;
@@ -25,6 +25,7 @@ export function* cutPowerAtRandom(
   let minute = 0;
 
   let device = new Device(modules, hardware);
+  device.startTrip(Profile.cold, 0);
   for (let cut = 1; cut <= cuts; cut++) {
     // Somewhere in the next 20 records.
     hardware.cutPowerAfter(Math.floor(random() * 20 * RECORD_BYTES));

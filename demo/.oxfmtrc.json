@@ -1,4 +1,4 @@
 {
   "printWidth": 96,
-  "ignorePatterns": ["dist/**", ".emsdk/**", ".wrangler/**", "bun.lock"]
+  "ignorePatterns": ["dist/**", "dist-dashboard/**", ".emsdk/**", ".wrangler/**", "bun.lock"]
 }

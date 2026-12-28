@@ -1,7 +1,8 @@
 import { Banner } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import type { Restart, Snapshot } from "../sim/station.ts";
-import { count } from "./format.ts";
+import { count, loadText } from "./format.ts";
+import { Alarm } from "../sim/types.ts";
 import type { StationControl } from "./use-station.ts";
 
 function unfinished({ keptUnfinished, skippedHalf }: Restart): string {
@@ -27,10 +28,22 @@ function message(state: Snapshot): { title: string; text: string; attention: boo
       attention: true,
     };
   }
+  const last = records.at(-1);
+  if (last && last.alarm !== Alarm.none) {
+    const { low, high } = state.trip;
+    return {
+      title: `ALARM: ${state.signals?.text}`,
+      text:
+        last.alarm === Alarm.noReading
+          ? "The load probe has stopped answering, so the temperature of the load is unknown."
+          : `The load is at ${loadText(last)}, and has to stay between ${low / 100} and ${high / 100} °C. The alarm ends when it is 0.2 °C inside the limits again.`,
+      attention: true,
+    };
+  }
   if (state.full) {
     return {
       title: "The memory is full",
-      text: `The device keeps its ${count(records.length, "reading")} and refuses new ones. This demo uses a small memory so you can watch it fill up. The planned chip has room for 45 days.`,
+      text: `The device keeps its ${count(records.length, "reading")} and refuses new ones. This demo uses a small memory so you can watch it fill up. The planned chip has room for 45 days. A new trip empties it.`,
       attention: true,
     };
   }

@@ -26,7 +26,7 @@ export function Controls({ control }: { control: StationControl }): ComponentChi
     <section className="panel controls" aria-label="Cool box">
       <dl className="now">
         <div>
-          <dt>In the load</dt>
+          <dt>Load</dt>
           <dd className="big">{last ? loadText(last) : "No power"}</dd>
         </div>
         <div>

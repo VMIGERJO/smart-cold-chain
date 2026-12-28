@@ -27,11 +27,9 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   { name: "Radio link", text: "Sends readings, and catches up after an outage", kind: "real" },
   { name: "Radio", text: "Takes as long as a real one, and can lose reach", kind: "stand-in" },
   { name: "Gateway", text: "Checks that every reading arrives unchanged", kind: "real" },
-  {
-    name: "Alarms and dashboard",
-    text: "Warn at a limit, and export a signed report",
-    kind: "planned",
-  },
+  { name: "Alarm", text: "Warns at a limit, or when a probe fails", kind: "real" },
+  { name: "Signed report", text: "Shows whether a reading was changed", kind: "real" },
+  { name: "Dashboard", text: "Shows trips on the computer of the gateway", kind: "real" },
   {
     name: "Heat model",
     text: "Makes practice trips with other loads and lid openings",

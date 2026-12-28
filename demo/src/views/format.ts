@@ -11,7 +11,18 @@ export const airText = (reading: Reading): string =>
 
 /** Minutes since the start, such as "2 h 05". */
 export const clock = (minutes: number): string =>
-  `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  `${Math.floor(minutes / 60)} h ${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+
+/** Such as "15 Jan 2027, 08:00 UTC". */
+export const dateTime = (seconds: number): string =>
+  `${new Date(seconds * 1000).toLocaleString("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })} UTC`;
 
 export const count = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;

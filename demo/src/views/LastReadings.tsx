@@ -1,10 +1,13 @@
 import type { ComponentChildren } from "preact";
-import type { StoredRecord } from "../sim/types.ts";
+import { minuteOf } from "../sim/station.ts";
+import type { StoredRecord, Trip } from "../sim/types.ts";
 import { airText, clock, loadText } from "./format.ts";
 
 export function LastReadings({
+  trip,
   records,
 }: {
+  trip: Trip;
   records: readonly StoredRecord[];
 }): ComponentChildren {
   return (
@@ -20,8 +23,8 @@ export function LastReadings({
               <th scope="col">Record</th>
               <th scope="col">Time</th>
               <th scope="col">Load</th>
-              <th scope="col">Air</th>
-              <th scope="col">Load corrected</th>
+              <th scope="col">Outside air</th>
+              <th scope="col">Corrected</th>
             </tr>
           </thead>
           <tbody>
@@ -31,7 +34,7 @@ export function LastReadings({
               .map((record) => (
                 <tr key={record.sequence}>
                   <td>{record.sequence + 1}</td>
-                  <td>{clock(record.seconds / 60)}</td>
+                  <td>{clock(minuteOf(trip, record))}</td>
                   <td>{loadText(record)}</td>
                   <td>{airText(record)}</td>
                   <td>{record.loadCalibration ? "Yes" : "No"}</td>

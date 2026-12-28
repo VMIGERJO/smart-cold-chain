@@ -1,11 +1,22 @@
-import { newBox, nextMinute } from "./box.ts";
+import { type Box, newBox, nextMinute } from "./box.ts";
 import { checkRestart, countWrong, type RestartCheck } from "./check.ts";
 import { Device, Gateway, Hardware, type Modules, PowerCut } from "./hardware.ts";
-import { type Calibration, type Reading, SendStatus, type StoredRecord } from "./types.ts";
+import {
+  type Calibration,
+  Profile,
+  type Reading,
+  SendStatus,
+  type Signals,
+  type StoredRecord,
+  type Trip,
+  type TripBytes,
+} from "./types.ts";
 
 /** 16 sectors hold 1,024 records. The planned board has 64 times more. */
 const SECTORS = 16;
 const RECORD_BYTES = 64;
+/** An invented moment: 15 January 2027, 08:00 UTC. */
+const FIRST_START = 1_800_000_000;
 /** Hundredths of a degree. The corners and the middle of the range of CC-01. */
 const REFERENCES = [-1000, 2000, 5000];
 
@@ -16,8 +27,17 @@ export interface Restart extends RestartCheck {
   skippedHalf: boolean;
 }
 
+export const minuteOf = (trip: Trip, reading: Reading): number =>
+  (reading.seconds - trip.started) / 60;
+
 /** What the page shows. A new object after every change. */
 export interface Snapshot {
+  trip: Trip;
+  /** The device refused to start a trip, because the gateway does not have everything yet. */
+  startRefused: boolean;
+  /** Undefined without power. */
+  signals: Signals | undefined;
+  /** Since the start of the trip. */
   minute: number;
   powered: boolean;
   full: boolean;
@@ -55,7 +75,9 @@ export class Station {
   readonly #hardware: Hardware;
   readonly #gateway: Gateway;
   #device: Device | undefined;
-  #box = newBox();
+  #box: Box;
+  /** Minutes since the first start. The radio needs them, because its hour goes on between trips. */
+  #clock = 0;
   #confirmed: Reading[] = [];
   #unfinished: Reading | undefined;
   #state: Snapshot;
@@ -66,29 +88,59 @@ export class Station {
     this.#hardware = new Hardware(modules, SECTORS, this.#pick(2 ** 31));
     this.#hardware.setLoadError(0.55, 0.004, 0.0002);
     this.#gateway = new Gateway(modules, this.#hardware);
-    this.#device = new Device(modules, this.#hardware);
+    const device = new Device(modules, this.#hardware);
+    this.#device = device;
+    device.startTrip(Profile.cold, FIRST_START);
+    this.#box = newBox(Profile.cold);
     this.#state = {
-      minute: 0,
-      powered: true,
-      full: false,
+      ...this.#newTrip(device),
       lidOpen: false,
       unplugged: false,
       shorted: false,
-      records: [],
-      slots: [],
-      capacity: this.#device.summary.capacity,
-      outages: [],
-      lastRestart: undefined,
       lostEver: 0,
-      realLoad: undefined,
       calibration: undefined,
       calibrationFailed: false,
       outOfReach: false,
+      airtime: 0,
+    };
+  }
+
+  /** The part of the state that starts again with every trip. */
+  #newTrip(
+    device: Device,
+  ): Omit<
+    Snapshot,
+    | "lidOpen"
+    | "unplugged"
+    | "shorted"
+    | "lostEver"
+    | "calibration"
+    | "calibrationFailed"
+    | "outOfReach"
+    | "airtime"
+  > {
+    if (!device.trip) throw new Error("The device has no trip");
+    return {
+      trip: device.trip,
+      startRefused: false,
+      signals: device.signals,
+      minute: 0,
+      powered: true,
+      full: false,
+      records: [],
+      slots: [],
+      capacity: device.summary.capacity,
+      outages: [],
+      lastRestart: undefined,
+      realLoad: undefined,
       received: 0,
       receivedWrong: 0,
       sending: SendStatus.upToDate,
-      airtime: 0,
     };
+  }
+
+  get #seconds(): number {
+    return FIRST_START + this.#clock * 60;
   }
 
   get snapshot(): Snapshot {
@@ -102,18 +154,19 @@ export class Station {
   /** One minute passes. With power, the device measures, stores and sends one reading. */
   step(): void {
     const minute = this.#state.minute + 1;
+    this.#clock++;
     this.#box = nextMinute(this.#box, minute, this.#state.lidOpen);
-    this.#hardware.setMinute(minute);
+    this.#hardware.setMinute(this.#clock);
     this.#state = { ...this.#state, minute, airtime: this.#hardware.airtime };
     if (!this.#device) return;
-    if (!this.#state.full) this.#record(this.#device, minute);
+    if (!this.#state.full) this.#record(this.#device);
     // Still the same device, unless the power just failed.
     if (this.#device) this.#send(this.#device);
   }
 
-  #record(device: Device, minute: number): void {
+  #record(device: Device): void {
     this.#hardware.setTemperatures(this.#box.load, this.#box.air);
-    const reading = device.measure(minute * 60);
+    const reading = device.measure(this.#seconds);
     try {
       device.store();
     } catch (error) {
@@ -130,12 +183,13 @@ export class Station {
       slots: [...this.#state.slots, "record"],
       full: free === 0,
       realLoad: Math.round(this.#box.load * 100),
+      signals: device.signals,
     };
   }
 
   #send(device: Device): void {
     const sending = device.send();
-    const { received } = this.#gateway;
+    const received = this.received ? this.#gateway.received : [];
     this.#state = {
       ...this.#state,
       sending,
@@ -150,6 +204,7 @@ export class Station {
     this.#state = {
       ...this.#state,
       powered: false,
+      signals: undefined,
       outages: [...this.#state.outages, { from: this.#state.minute, to: undefined }],
     };
   }
@@ -162,12 +217,44 @@ export class Station {
       REFERENCES.every((reference, index) => {
         this.#hardware.setTemperatures(reference / 100, this.#box.air);
         return device.measurePoint(index, reference);
-      }) && device.storeCalibration(this.#state.minute * 60);
+      }) && device.storeCalibration(this.#seconds);
     this.#state = {
       ...this.#state,
       calibration: device.calibration,
       calibrationFailed: !done,
     };
+  }
+
+  /** The trip as the gateway has it, for the report. Undefined until something has arrived. */
+  get received(): TripBytes | undefined {
+    const { bytes } = this.#gateway;
+    // The device reports a new trip by radio, so the gateway can still be on the last one.
+    const number = bytes && new DataView(bytes.trip.buffer).getUint32(4, true);
+    return number === this.#state.trip.number ? bytes : undefined;
+  }
+
+  /** Seconds since 1970, in the time of the simulation. */
+  get now(): number {
+    return this.#seconds;
+  }
+
+  /** Starts the next trip with a newly packed box. The device refuses if that loses records. */
+  startTrip(profile: Profile): void {
+    const device = this.#device;
+    if (!device) return;
+    if (!device.startTrip(profile, this.#seconds)) {
+      this.#state = { ...this.#state, startRefused: true };
+      return;
+    }
+    this.#box = newBox(profile);
+    this.#confirmed = [];
+    this.#state = { ...this.#state, ...this.#newTrip(device), lidOpen: false };
+  }
+
+  /** Someone presses the button on the device. */
+  silence(): void {
+    this.#device?.acknowledge();
+    this.#state = { ...this.#state, signals: this.#device?.signals };
   }
 
   /** The power fails during the next write, at a random byte. That is the worst moment. */
@@ -198,6 +285,7 @@ export class Station {
     this.#state = {
       ...this.#state,
       powered: true,
+      signals: device.signals,
       full: free === 0,
       records,
       slots,

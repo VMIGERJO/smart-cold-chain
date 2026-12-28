@@ -9,7 +9,7 @@
     "suspicious": "error",
     "perf": "error"
   },
-  "ignorePatterns": ["dist", ".wrangler", ".emsdk"],
+  "ignorePatterns": ["dist", "dist-dashboard", ".wrangler", ".emsdk"],
   "rules": {
     "complexity": ["error", 10],
     "max-params": ["error", 5],

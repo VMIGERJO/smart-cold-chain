@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Modules } from "../sim/hardware.ts";
+import type { TripBytes } from "../sim/types.ts";
 import { type Snapshot, Station } from "../sim/station.ts";
 
 /** One simulated minute takes this long. */
@@ -19,12 +20,17 @@ export interface StationControl {
   setRunning: (running: boolean) => void;
   act: (action: (station: Station) => void) => void;
   startOver: () => void;
+  /** Another number for each time that someone starts over. */
+  run: number;
+  /** What the gateway received of this trip, and the time of the simulation. */
+  forReport: () => { bytes: TripBytes | undefined; now: number };
 }
 
 export function useStation(modules: Modules): StationControl {
   const [station, setStation] = useState(() => start(modules));
   const [state, setState] = useState(station.snapshot);
   const [running, setRunning] = useState(true);
+  const [run, setRun] = useState(0);
   // With a full memory there may still be readings to send.
   const ticking = running && !(state.full && state.received === state.records.length);
 
@@ -45,7 +51,10 @@ export function useStation(modules: Modules): StationControl {
       action(station);
       setState(station.snapshot);
     },
+    run,
+    forReport: () => ({ bytes: station.received, now: station.now }),
     startOver: () => {
+      setRun(run + 1);
       const fresh = start(modules);
       setStation(fresh);
       setState(fresh.snapshot);

@@ -1,17 +1,30 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import type {
+  Alarm,
   Calibration,
   CalibrationPoint,
+  Profile,
   Reading,
   SendStatus,
   SensorStatus,
+  Signals,
   StoredRecord,
+  Trip,
+  TripBytes,
 } from "./types.ts";
 
 /** Thrown through the device code when the power fails. The device instance is then finished. */
 export class PowerCut extends Error {}
 
 const POWER_CUT = 2;
+/** For the calibrations (one) and the trips (two), besides the sectors for records. */
+const OTHER_SECTORS = 3;
+/** The same numbers as TripStatus and StartStatus in C++. */
+const NO_TRIP = 1;
+const NOT_SENT = 1;
+const TRIP_SIZE = 32;
+const RECORD_SIZE = 64;
+const HASH_SIZE = 32;
 /** The same numbers as SimulatedAir::Side in simulated_radio.hpp. */
 const DEVICE = 0;
 const GATEWAY = 1;
@@ -51,6 +64,12 @@ interface DeviceExports {
   memory: WebAssembly.Memory;
   [INITIALIZE]?: () => void;
   boot: () => number;
+  start_trip: (profile: Profile, seconds: number) => number;
+  show_trip: () => void;
+  sound: () => number;
+  light: () => number;
+  display: () => number;
+  acknowledge: () => void;
   load_calibration: () => number;
   measure_point: (index: number, reference: number) => number;
   store_calibration: (seconds: number) => number;
@@ -95,12 +114,12 @@ export class Hardware {
   /** What the gateway does while the device waits for an answer. */
   onDeviceListens: (() => void) | undefined;
 
-  /** One sector more than the records need, for the calibrations. */
+  /** `sectors` is the memory for records. */
   constructor(modules: Modules, sectors: number, seed: number) {
     const instance = new WebAssembly.Instance(modules.hardware, systemCalls(modules.hardware));
     this.#exports = instance.exports as unknown as HardwareExports;
     this.#exports[INITIALIZE]?.();
-    this.#exports.create(sectors + 1, seed);
+    this.#exports.create(sectors + OTHER_SECTORS, seed);
   }
 
   /** Cuts the power after this many more bytes have been written. */
@@ -189,7 +208,8 @@ export class Hardware {
 
 /** The numbers in the order that device.cpp passes them. */
 function toReading(seconds: number, numbers: readonly number[]): Reading {
-  const [load = 0, loadStatus = 0, loadCalibration = 0, air = 0, airStatus = 0] = numbers;
+  const [load = 0, loadStatus = 0, loadCalibration = 0, air = 0, airStatus = 0, alarm = 0] =
+    numbers;
   return {
     seconds,
     load,
@@ -197,14 +217,21 @@ function toReading(seconds: number, numbers: readonly number[]): Reading {
     loadCalibration,
     air,
     airStatus: airStatus as SensorStatus,
+    alarm: alarm as Alarm,
   };
 }
+
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
+  a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 /** The other end of the radio link. It has power all the time. */
 export class Gateway {
   readonly #exports: GatewayExports;
-  /** Checked by the gateway, oldest first. */
-  readonly received: StoredRecord[] = [];
+  #lastHash: Uint8Array = new Uint8Array(HASH_SIZE);
+  /** Of the current trip, checked by the gateway, oldest first. */
+  received: StoredRecord[] = [];
+  /** The current trip as it arrived. Undefined until the device has reported a trip. */
+  bytes: TripBytes | undefined;
 
   constructor(modules: Modules, hardware: Hardware) {
     const instance = new WebAssembly.Instance(modules.gateway, {
@@ -214,11 +241,48 @@ export class Gateway {
         on_record: (sequence: number, seconds: number, ...rest: number[]) => {
           this.received.push({ sequence, ...toReading(seconds, rest) });
         },
+        open_trip: (trip: number, hash: number, next: number, lastHash: number) =>
+          this.#openTrip(
+            this.#copy(trip, TRIP_SIZE),
+            this.#copy(hash, HASH_SIZE),
+            next,
+            lastHash,
+          ),
+        save_record: (record: number, previous: number) =>
+          this.#save(this.#copy(record, RECORD_SIZE), this.#copy(previous, HASH_SIZE)),
       },
     });
     this.#exports = instance.exports as unknown as GatewayExports;
     this.#exports[INITIALIZE]?.();
     hardware.onDeviceListens = () => this.#exports.listen();
+  }
+
+  #copy(address: number, size: number): Uint8Array {
+    return new Uint8Array(this.#exports.memory.buffer).slice(address, address + size);
+  }
+
+  /** The device asks this after every start. The answer tells how far the gateway is. */
+  #openTrip(trip: Uint8Array, hash: Uint8Array, next: number, lastHash: number): number {
+    if (!this.bytes || !sameBytes(this.bytes.trip, trip)) {
+      this.bytes = { trip, records: [], gaps: [] };
+      this.received = [];
+      this.#lastHash = hash;
+    }
+    const { buffer } = this.#exports.memory;
+    new DataView(buffer).setUint32(next, (this.received.at(-1)?.sequence ?? -1) + 1, true);
+    new Uint8Array(buffer, lastHash, HASH_SIZE).set(this.#lastHash);
+    return 1;
+  }
+
+  #save(record: Uint8Array, previous: Uint8Array): number {
+    if (!this.bytes) return 0;
+    if (!sameBytes(previous, this.#lastHash)) {
+      const sequence = new DataView(record.buffer).getUint32(4, true);
+      this.bytes.gaps.push([sequence, previous]);
+    }
+    this.bytes.records.push(record);
+    this.#lastHash = record.slice(-HASH_SIZE);
+    return 1;
   }
 }
 
@@ -228,6 +292,8 @@ export class Device {
   #measured: Reading | undefined;
   #records: StoredRecord[] = [];
   #calibration: { number: number; points: CalibrationPoint[] } | undefined;
+  /** Undefined on a new device. */
+  trip: Trip | undefined;
 
   constructor(modules: Modules, hardware: Hardware) {
     const board = {
@@ -242,6 +308,15 @@ export class Device {
         if (this.#calibration?.number !== number) this.#calibration = { number, points: [] };
         this.#calibration.points.push({ measured, reference });
       },
+      on_trip: (
+        number: number,
+        started: number,
+        profile: Profile,
+        low: number,
+        high: number,
+      ) => {
+        this.trip = { number, started, profile, low, high };
+      },
     };
     const instance = new WebAssembly.Instance(modules.device, {
       ...systemCalls(modules.device),
@@ -249,8 +324,36 @@ export class Device {
     });
     this.#exports = instance.exports as unknown as DeviceExports;
     this.#exports[INITIALIZE]?.();
-    this.#check(this.#exports.boot());
+    const status = this.#exports.boot();
+    if (status !== NO_TRIP) {
+      this.#check(status);
+      this.#exports.show_trip();
+    }
     this.#loadCalibration();
+  }
+
+  /** Erases the log for a new trip. Returns false if the gateway does not have everything yet. */
+  startTrip(profile: Profile, seconds: number): boolean {
+    const status = this.#exports.start_trip(profile, seconds);
+    if (status === NOT_SENT) return false;
+    this.#check(status);
+    this.#exports.show_trip();
+    return true;
+  }
+
+  get signals(): Signals {
+    const memory = new Uint8Array(this.#exports.memory.buffer);
+    const start = this.#exports.display();
+    return {
+      sound: this.#exports.sound() !== 0,
+      light: this.#exports.light() !== 0,
+      text: new TextDecoder().decode(memory.slice(start, memory.indexOf(0, start))),
+    };
+  }
+
+  /** Someone has seen the alarm, so the sound stops. */
+  acknowledge(): void {
+    this.#exports.acknowledge();
   }
 
   #loadCalibration(): void {

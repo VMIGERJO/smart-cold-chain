@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkRestart, countWrong } from "../src/sim/check.ts";
 import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
-import { type Reading, SendStatus } from "../src/sim/types.ts";
+import { Alarm, Profile, type Reading, SendStatus } from "../src/sim/types.ts";
 import { modules, seeded } from "./modules.ts";
 
 const run = (station: Station, minutes: number): void => {
@@ -165,7 +165,10 @@ describe("power cuts", () => {
 describe("radio link", () => {
   it("CC-05 sends every reading in the minute it was stored", () => {
     const station = new Station(modules, seeded(1));
-    for (let minute = 1; minute <= 120; minute++) {
+    // In the first minute there is only airtime to ask how far the gateway is.
+    station.step();
+    expect(station.snapshot).toMatchObject({ received: 0, sending: SendStatus.noAirtime });
+    for (let minute = 2; minute <= 120; minute++) {
       station.step();
       expect(station.snapshot).toMatchObject({ received: minute, receivedWrong: 0 });
     }
@@ -228,6 +231,92 @@ describe("radio link", () => {
   });
 });
 
+describe("trips and alarms", () => {
+  const minutesUntilAlarm = (station: Station): number => {
+    while (!station.snapshot.signals?.light) station.step();
+    return station.snapshot.minute;
+  };
+
+  it("CC-08 CC-10 gives sound, light and text at the first reading outside the limits", () => {
+    const station = new Station(modules, seeded(1));
+    station.setLidOpen(true);
+    const minute = minutesUntilAlarm(station);
+    const { records, signals } = station.snapshot;
+    expect(signals).toEqual({ sound: true, light: true, text: "TOO WARM" });
+    expect(records.at(-1)).toMatchObject({ alarm: Alarm.tooWarm });
+    expect(records.at(-1)!.load).toBeGreaterThan(800);
+    expect(records[minute - 2]!.load).toBeLessThanOrEqual(800);
+    station.silence();
+    expect(station.snapshot.signals).toEqual({ sound: false, light: true, text: "TOO WARM" });
+  });
+
+  it("CC-08 still gives an alarm out of reach, and after a power cut", () => {
+    const station = new Station(modules, seeded(1));
+    station.setOutOfReach(true);
+    station.setLidOpen(true);
+    minutesUntilAlarm(station);
+    station.cutPower();
+    expect(station.snapshot.signals).toBeUndefined();
+    station.switchOn();
+    expect(station.snapshot.signals).toMatchObject({ sound: true, text: "TOO WARM" });
+  });
+
+  it("CC-08 gives an alarm when the probe stops answering", () => {
+    const station = new Station(modules, seeded(1));
+    station.setUnplugged(true);
+    run(station, 2);
+    expect(station.snapshot.signals?.light).toBe(false);
+    run(station, 1);
+    expect(station.snapshot.signals).toMatchObject({ sound: true, text: "NO READING" });
+  });
+
+  it.each([
+    [Profile.cold, 200, 800],
+    [Profile.redCells, 200, 600],
+    [Profile.platelets, 2000, 2400],
+  ])("CC-02 starts a trip with the limits of profile %i", (profile, low, high) => {
+    const station = new Station(modules, seeded(1));
+    run(station, 10);
+    station.startTrip(profile);
+    expect(station.snapshot).toMatchObject({
+      trip: { number: 2, profile, low, high },
+      minute: 0,
+      records: [],
+      received: 0,
+      startRefused: false,
+    });
+    run(station, 30);
+    expect(station.snapshot).toMatchObject({ received: 30, receivedWrong: 0 });
+    expect(station.snapshot.signals?.light).toBe(false);
+    station.cutPower();
+    station.switchOn();
+    expect(station.snapshot).toMatchObject({ trip: { number: 2, profile }, lostEver: 0 });
+  });
+
+  it("CC-05 refuses a new trip while the gateway misses readings", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 10);
+    station.setOutOfReach(true);
+    run(station, 5);
+    station.startTrip(Profile.redCells);
+    expect(station.snapshot).toMatchObject({ startRefused: true, trip: { number: 1 } });
+    expect(station.snapshot.records).toHaveLength(15);
+    station.setOutOfReach(false);
+    run(station, 2);
+    station.startTrip(Profile.redCells);
+    expect(station.snapshot).toMatchObject({ startRefused: false, trip: { number: 2 } });
+  });
+
+  it("empties a full memory with a new trip", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 1100);
+    expect(station.snapshot.full).toBe(true);
+    station.startTrip(Profile.cold);
+    run(station, 5);
+    expect(station.snapshot).toMatchObject({ full: false, received: 5, receivedWrong: 0 });
+  });
+});
+
 describe("the check itself", () => {
   const reading = (n: number): Reading => ({
     seconds: n,
@@ -236,6 +325,7 @@ describe("the check itself", () => {
     loadCalibration: 0,
     air: 0,
     airStatus: 0,
+    alarm: 0,
   });
   const record = (n: number): Reading & { sequence: number } => ({
     ...reading(n),

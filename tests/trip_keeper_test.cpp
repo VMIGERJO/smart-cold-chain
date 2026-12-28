@@ -113,14 +113,14 @@ TEST_P(CutWhileStarting, CC05_TheLogBelongsToOneTrip) {
     // From fresh sectors to one that is full, so that the other must be erased.
     for (std::uint32_t earlier = 1; earlier <= 40; ++earlier) {
         std::mt19937 random(GetParam() * 1000 + earlier);
-        Device device(random());
+        Device device(static_cast<std::uint32_t>(random()));
         for (std::uint32_t i = 0; i < earlier; ++i) {
             ASSERT_EQ(device.keeper->Start(MakeTrip()), TripStatus::kOk);
         }
         device.Append(0, 150);
         // Writing a trip takes 64 steps, twice. Erasing the log takes 3, in its own flash.
         const bool in_log = random() % 4 == 0;
-        const std::uint32_t steps = random() % (in_log ? 3 : 130);
+        const std::uint32_t steps = static_cast<std::uint32_t>(random() % (in_log ? 3 : 130));
         (in_log ? device.records : device.trips).CutPowerAfter(steps);
         bool cut = false;
         try {

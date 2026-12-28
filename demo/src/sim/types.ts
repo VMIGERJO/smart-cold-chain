@@ -12,7 +12,41 @@ export const SendStatus = {
 } as const;
 export type SendStatus = (typeof SendStatus)[keyof typeof SendStatus];
 
+/** The same numbers as Alarm in record.hpp. */
+export const Alarm = { none: 0, tooCold: 1, tooWarm: 2, noReading: 3 } as const;
+export type Alarm = (typeof Alarm)[keyof typeof Alarm];
+
+/** The same numbers as Profile in alarm.hpp. */
+export const Profile = { cold: 1, redCells: 2, platelets: 3 } as const;
+export type Profile = (typeof Profile)[keyof typeof Profile];
+
+/** What was agreed at the start of a trip. The limits are in hundredths of a degree Celsius. */
+export interface Trip {
+  number: number;
+  started: number;
+  profile: Profile;
+  low: number;
+  high: number;
+}
+
+/** What the device does to get attention. */
+export interface Signals {
+  sound: boolean;
+  light: boolean;
+  /** On its display. */
+  text: string;
+}
+
+/** The original bytes of a trip, as the gateway received them. */
+export interface TripBytes {
+  trip: Uint8Array;
+  records: Uint8Array[];
+  /** For a record after missing ones: the hash that it is linked to. */
+  gaps: [sequence: number, previous: Uint8Array][];
+}
+
 export interface Reading {
+  /** Since 1970. */
   seconds: number;
   /** Hundredths of a degree Celsius. Meaningful only when the status is 0. */
   load: number;
@@ -21,6 +55,8 @@ export interface Reading {
   loadCalibration: number;
   air: number;
   airStatus: SensorStatus;
+  /** The alarm that was on after this reading. */
+  alarm: Alarm;
 }
 
 export interface StoredRecord extends Reading {

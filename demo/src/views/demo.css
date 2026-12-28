@@ -14,7 +14,11 @@
 .memory,
 .readings,
 .hundred,
-.parts {
+.parts,
+.trip,
+.alarm-panel,
+.report,
+.trip-view {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -129,6 +133,15 @@
 .legend .air::before {
   border-top: 3px dashed var(--second);
 }
+.legend .limit::before {
+  width: 1.75rem;
+  height: 0;
+  border-top: 2px dotted var(--text);
+}
+.legend .alarm::before {
+  height: 0.5rem;
+  background: var(--danger);
+}
 .legend .off::before {
   background: var(--inset);
   border-left: 2px solid var(--muted);
@@ -173,12 +186,144 @@
 .calibration dl {
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
-:is(.readings, .calibration) table {
+:is(.readings, .calibration, .trip-view) table {
   width: 100%;
   font-variant-numeric: tabular-nums;
 }
-:is(.readings, .calibration) :is(th, td) {
+:is(.readings, .calibration, .trip-view) :is(th, td) {
   white-space: nowrap;
+}
+
+/* The rules for the drawing are the same as in the style sheet of the personal website. */
+.drawing {
+  margin: 0;
+}
+.drawing svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.drawing .phone {
+  display: none;
+  max-width: 26rem;
+  margin: 0 auto;
+}
+.drawing text {
+  font-size: 16px;
+  font-weight: 700;
+  fill: var(--text);
+}
+.drawing .small {
+  font-size: 13.5px;
+  font-weight: 400;
+  fill: var(--muted);
+}
+.drawing .reading {
+  font-size: 18px;
+  fill: var(--panel);
+}
+.drawing :is(.shape, .soft, .cold, .line) {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drawing .shape {
+  fill: var(--panel);
+}
+.drawing .soft {
+  fill: var(--inset);
+}
+.drawing .cold {
+  fill: color-mix(in srgb, var(--data) 25%, var(--panel));
+}
+.drawing .line {
+  fill: none;
+}
+.drawing .thin {
+  stroke-width: 1.5;
+}
+.drawing :is(.wire, .forecast) {
+  stroke: var(--second);
+}
+.drawing .probe {
+  fill: var(--second);
+}
+.drawing :is(.wave, .graph) {
+  stroke: var(--data);
+}
+.drawing .solid {
+  fill: var(--text);
+}
+.drawing .screen {
+  fill: var(--data);
+}
+.drawing .band {
+  fill: color-mix(in srgb, var(--data) 18%, transparent);
+}
+.drawing .lead {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+/* Not built yet: dashed and grey, so it differs without its colour too. */
+.drawing .is-planned :is(.shape, .line) {
+  stroke: var(--muted);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 5;
+  fill: none;
+}
+.drawing .is-planned :is(.solid, .probe) {
+  fill: var(--muted);
+}
+.drawing .is-planned .band {
+  fill: var(--inset);
+}
+.drawing .is-planned text {
+  fill: var(--muted);
+}
+.drawing figcaption {
+  margin-top: 0.75rem;
+}
+@media (max-width: 64rem) {
+  .drawing .wide {
+    display: none;
+  }
+  .drawing .phone {
+    display: block;
+  }
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.checked {
+  padding: 0.75rem 1rem;
+  border-left: 5px solid var(--data);
+  background: var(--inset);
+  overflow-wrap: anywhere;
+}
+.checked.wrong {
+  border-color: var(--danger);
+}
+.report input[type="file"] {
+  padding-block: 0.6rem;
+}
+.tag {
+  padding: 0.15rem 0.6rem;
+  border: 2px solid var(--text);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+.choose .field {
+  flex: 1 1 16rem;
 }
 
 .about {
