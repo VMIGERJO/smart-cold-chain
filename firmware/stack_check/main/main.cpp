@@ -19,7 +19,7 @@ extern "C" void app_main() {
     // Pins of the XIAO ESP32S3 with Wio-SX1262, not yet checked on a board.
     static EspHal hal(7, 8, 9);
     static SX1262 radio = new Module(&hal, 41, 39, 42, 40);
-    const int radio_state = radio.begin();
+    const int radio_state = radio.begin(ConfigLoRa_t{});
 
     static tflite::MicroMutableOpResolver<1> resolver;
     resolver.AddFullyConnected();
