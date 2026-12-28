@@ -5,10 +5,12 @@ import type { Reading, SensorStatus, StoredRecord } from "./types.ts";
 export class PowerCut extends Error {}
 
 const POWER_CUT = 2;
+/** Starts the C++ global objects. The compiler picks this name. */
+const INITIALIZE = "_initialize";
 
 interface HardwareExports {
   memory: WebAssembly.Memory;
-  _initialize?: () => void;
+  [INITIALIZE]?: () => void;
   create: (sectors: number, seed: number) => void;
   transfer_address: () => number;
   flash_size: () => number;
@@ -29,7 +31,7 @@ interface HardwareExports {
 
 interface DeviceExports {
   memory: WebAssembly.Memory;
-  _initialize?: () => void;
+  [INITIALIZE]?: () => void;
   boot: () => number;
   measure: (seconds: number) => void;
   store: () => number;
@@ -65,7 +67,7 @@ export class Hardware {
   constructor(modules: Modules, sectors: number, seed: number) {
     const instance = new WebAssembly.Instance(modules.hardware, systemCalls(modules.hardware));
     this.#exports = instance.exports as unknown as HardwareExports;
-    this.#exports._initialize?.();
+    this.#exports[INITIALIZE]?.();
     this.#exports.create(sectors, seed);
   }
 
@@ -160,7 +162,7 @@ export class Device {
       board,
     });
     this.#exports = instance.exports as unknown as DeviceExports;
-    this.#exports._initialize?.();
+    this.#exports[INITIALIZE]?.();
     this.#check(this.#exports.boot());
   }
 

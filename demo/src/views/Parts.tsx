@@ -1,0 +1,66 @@
+import type { ComponentChildren } from "preact";
+
+type Kind = "real" | "stand-in" | "planned";
+
+const kindText: Record<Kind, string> = {
+  real: "Project code, runs here",
+  "stand-in": "Simulated hardware",
+  planned: "Not built yet",
+};
+
+/** In the order that the data flows. Change a kind when its milestone is done. */
+const parts: { name: string; text: string; kind: Kind }[] = [
+  { name: "Cool box", text: "Warms up along a simple curve", kind: "stand-in" },
+  { name: "Two probes", text: "Answer like the real sensors, and can fail", kind: "stand-in" },
+  { name: "Probe driver", text: "Checks every answer before using it", kind: "real" },
+  {
+    name: "Record log",
+    text: "Stores readings so that a power cut can’t harm them",
+    kind: "real",
+  },
+  { name: "Memory chip", text: "Follows the rules of real flash memory", kind: "stand-in" },
+  {
+    name: "Calibration",
+    text: "Corrects each probe with three reference points",
+    kind: "planned",
+  },
+  { name: "Radio", text: "Sends readings, and catches up after an outage", kind: "planned" },
+  {
+    name: "Alarms and dashboard",
+    text: "Warn at a limit, and export a signed report",
+    kind: "planned",
+  },
+  {
+    name: "Heat model",
+    text: "Makes practice trips with other loads and lid openings",
+    kind: "planned",
+  },
+  { name: "Prediction", text: "A small AI model that sees a limit coming", kind: "planned" },
+  {
+    name: "Chip emulator",
+    text: "Runs the complete firmware as the chip would",
+    kind: "planned",
+  },
+  {
+    name: "Real hardware",
+    text: "Comes last. Nothing has run on a real board yet",
+    kind: "planned",
+  },
+];
+
+export function Parts(): ComponentChildren {
+  return (
+    <section className="panel parts" aria-labelledby="parts-title">
+      <h2 id="parts-title">What is built so far</h2>
+      <ul>
+        {parts.map(({ name, text, kind }) => (
+          <li key={name} className={`part-block ${kind}`}>
+            <strong>{name}</strong>
+            <span>{text}</span>
+            <span className="kind">{kindText[kind]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

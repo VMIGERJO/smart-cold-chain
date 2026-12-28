@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smart cold chain: live demo</title>
+    <meta
+      name="description"
+      content="A temperature logger that keeps its records through power cuts. Its own code runs in your browser, on simulated hardware."
+    />
+    <meta property="og:title" content="Smart cold chain: live demo" />
+    <meta
+      property="og:description"
+      content="A temperature logger that keeps its records through power cuts, running in your browser."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="canonical" href="https://coldchain.jordivanmigerode.be/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- Not a module: it applies a saved light or dark choice before the first paint. -->
+    <script src="/theme.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body>
+    <noscript>This demo runs the device code in your browser, so it needs JavaScript.</noscript>
+    <div id="app"></div>
+  </body>
+</html>

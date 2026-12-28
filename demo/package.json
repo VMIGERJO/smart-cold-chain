@@ -15,14 +15,11 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
+    "preact": "^11.3.0",
     "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",

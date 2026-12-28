@@ -18,7 +18,7 @@ export function* cutPowerAtRandom(
   modules: Modules,
   cuts: number,
   random: () => number = Math.random,
-): Generator<CutProgress> {
+): Generator<CutProgress, undefined> {
   const hardware = new Hardware(modules, SECTORS, Math.floor(random() * 2 ** 31));
   const confirmed: Reading[] = [];
   let lost = 0;
@@ -54,4 +54,5 @@ export function* cutPowerAtRandom(
       illegalWrites: hardware.illegalWrites,
     };
   }
+  return undefined;
 }

@@ -1,0 +1,32 @@
+# Live demo
+
+The page at coldchain.jordivanmigerode.be. It runs the C++ code of this repository in the browser, on simulated hardware.
+
+## How it works
+
+- `cpp/device.cpp` compiles the real probe driver and record log to WebAssembly, a format that browsers can run.
+- `cpp/hardware.cpp` does the same with the flash and probe simulators from `../tests`.
+- `src/sim` connects the two. A power cut stops the device code in the middle of a write and throws that instance away, so its memory is really gone. Switching on starts a new instance, which finds only the flash.
+- `src/sim/check.ts` keeps its own list of confirmed readings, and compares it with what the device reads back after each cut.
+- `src/views` is the page, in Preact. `src/ui` holds the general look, copied from the personal-website repository until there is a shared package.
+
+SHA-256 comes from the `@noble/hashes` library. The memory is 64 KB instead of 4 MB, so a visitor can see it fill.
+
+## Commands
+
+| Command         | What it does                                                                  |
+| --------------- | ----------------------------------------------------------------------------- |
+| `bun install`   | Install packages                                                              |
+| `bun run wasm`  | Compile the C++ code. Installs Emscripten (about 1.5 GB) if `em++` is missing |
+| `bun run dev`   | Page with live reload                                                         |
+| `bun run check` | Format, lint, types, tests and build                                          |
+
+To avoid installing Emscripten, download the compiled files from the latest run on GitHub:
+
+```bash
+gh run download --name wasm --dir demo/src/wasm
+```
+
+## After a milestone
+
+Connect the new part in `cpp` and `src/sim`, show it on the page, and change its kind in `src/views/Parts.tsx`.
