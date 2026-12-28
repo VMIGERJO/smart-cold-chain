@@ -19,6 +19,10 @@ jobs:
   firmware:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [logger, stack_check]
     env:
       IDF_VERSION: v6.0.3
     steps:
@@ -33,7 +37,5 @@ jobs:
       - name: Build
         run: |
           . "$HOME/esp-idf/export.sh"
-          for app in logger stack_check; do
-            idf.py -C "firmware/$app" build
-            idf.py -C "firmware/$app" size
-          done
+          idf.py -C "firmware/${{ matrix.app }}" build
+          idf.py -C "firmware/${{ matrix.app }}" size
