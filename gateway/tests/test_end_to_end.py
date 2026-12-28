@@ -39,8 +39,9 @@ def gateway(tmp_path_factory: pytest.TempPathFactory) -> Gateway:
     command = [str(SIMULATION), "--minutes", str(MINUTES), *EVENTS]
     assert receive_from(command, database) == 0
     # The next trip of the same device, after its log was erased.
-    second = ["--trip-number", "2", "--minutes", "30", "--profile", "3", "--load", "22"]
-    assert receive_from([str(SIMULATION), *second], database) == 0
+    second = ["--trip-number", "2", "--minutes", "30", "--profile", "3"]
+    warm = ["--load", "22", "--ice", "22"]
+    assert receive_from([str(SIMULATION), *second, *warm], database) == 0
     key = load_or_create(folder / "key.pem")
     app = create_app(database, key, now=lambda: 1_800_100_000)
     return Gateway(folder, TestClient(app, base_url="http://localhost"))

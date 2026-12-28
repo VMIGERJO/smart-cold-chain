@@ -12,6 +12,7 @@
 
 #include "cold_chain/host_records.hpp"
 #include "cold_chain/logger.hpp"
+#include "cool_box.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_probes.hpp"
@@ -24,7 +25,8 @@ namespace {
 
 constexpr char kUsage[] =
     "cold_chain_trip [--profile 1|2|3] [--minutes N] [--seed N] [--start UNIX_SECONDS]\n"
-    "                [--load CELSIUS] [--air CELSIUS] [--trip-number N]\n"
+    "                [--load CELSIUS] [--load-kg KG] [--ice CELSIUS] [--ice-kg KG]\n"
+    "                [--air CELSIUS] [--trip-number N]\n"
     "                [--lid-open FROM-TO] [--out-of-reach FROM-TO] [--power-off FROM-TO]\n"
     "                [--probe-out FROM-TO]\n"
     "Periods are in minutes from the start, and an option can be repeated.\n";
@@ -50,7 +52,7 @@ struct Options {
     std::uint32_t seed = 1;
     std::uint32_t start = 1'800'000'000;
     std::uint32_t trip_number = 1;
-    double load = 4;
+    BoxSettings box;
     double air = 21;
     Periods lid_open;
     Periods out_of_reach;
@@ -77,6 +79,9 @@ Period ReadPeriod(const std::string& text) {
 
 Options Read(const std::vector<std::string>& arguments) {
     Options options;
+    // A small box, so that an open lid soon leads to an alarm.
+    options.box.load_kg = 1;
+    options.box.ice_kg = 0.8;
     for (std::size_t i = 0; i < arguments.size(); i += 2) {
         const std::string& name = arguments[i];
         if (i + 1 == arguments.size()) {
@@ -94,7 +99,13 @@ Options Read(const std::vector<std::string>& arguments) {
         } else if (name == "--trip-number") {
             options.trip_number = Number(value);
         } else if (name == "--load") {
-            options.load = std::stod(value);
+            options.box.load_celsius = std::stod(value);
+        } else if (name == "--load-kg") {
+            options.box.load_kg = std::stod(value);
+        } else if (name == "--ice") {
+            options.box.ice_celsius = std::stod(value);
+        } else if (name == "--ice-kg") {
+            options.box.ice_kg = std::stod(value);
         } else if (name == "--air") {
             options.air = std::stod(value);
         } else if (name == "--lid-open") {
@@ -178,11 +189,6 @@ void Require(Status status, Status expected, const char* what) {
 }
 
 void Run(const Options& options) {
-    // How long the load takes to follow the air outside. The box is only a simple curve; the
-    // heat model comes in M5.
-    constexpr double kClosedMinutes = 700;
-    constexpr double kOpenMinutes = 110;
-
     Parts parts(options.seed);
     StandardStreams streams;
     HostRecords host(streams);
@@ -200,11 +206,11 @@ void Run(const Options& options) {
         Require(device->logger.StartTrip(request), StartStatus::kOk, "starting the trip");
     }
 
-    double load = options.load;
+    CoolBox box(options.box);
     for (std::uint32_t minute = 1; minute <= options.minutes; ++minute) {
         const double air = options.air + std::sin(minute / 130.0);
-        load += (air - load) / (During(options.lid_open, minute) ? kOpenMinutes : kClosedMinutes);
-        parts.probes.SetTemperature(kLoadProbe, load);
+        box.AdvanceMinute(air, During(options.lid_open, minute));
+        parts.probes.SetTemperature(kLoadProbe, box.Load());
         parts.probes.SetTemperature(kAirProbe, air);
         parts.probes.SetPlugged(kLoadProbe, !During(options.probe_out, minute));
         parts.waves.SetInReach(!During(options.out_of_reach, minute));

@@ -41,16 +41,32 @@ add_library(cold_chain_core
   ${CORE}/src/trip_keeper.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 
+# The simulated cool box, and trips with it to practise a prediction on.
+add_library(cold_chain_practice STATIC
+  simulation/cool_box.cpp
+  simulation/practice_files.cpp
+  simulation/practice_trip.cpp
+  tests/simulated_probes.cpp)
+# Thousands of simulated hours, so this part is worth optimising.
+target_compile_options(cold_chain_practice PRIVATE -O2)
+target_include_directories(cold_chain_practice PUBLIC simulation PRIVATE tests)
+target_link_libraries(cold_chain_practice PUBLIC cold_chain_core)
+
+add_executable(cold_chain_practice_trips simulation/practice_trips.cpp)
+target_link_libraries(cold_chain_practice_trips PRIVATE cold_chain_practice)
+
 add_executable(cold_chain_tests
   tests/alarm_test.cpp
   tests/calibration_store_test.cpp
   tests/calibration_test.cpp
+  tests/cool_box_test.cpp
   tests/ds18b20_test.cpp
   tests/duty_cycle_test.cpp
   tests/host_records_test.cpp
   tests/logger_test.cpp
   tests/lora_test.cpp
   tests/power_cut_test.cpp
+  tests/practice_trip_test.cpp
   tests/radio_link_test.cpp
   tests/radio_message_test.cpp
   tests/record_log_test.cpp
@@ -58,21 +74,19 @@ add_executable(cold_chain_tests
   tests/sha256_host.cpp
   tests/simulated_flash.cpp
   tests/simulated_flash_test.cpp
-  tests/simulated_probes.cpp
   tests/simulated_radio.cpp
   tests/trip_keeper_test.cpp
   tests/trip_test.cpp)
-target_link_libraries(cold_chain_tests PRIVATE cold_chain_core GTest::gtest_main)
+target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice GTest::gtest_main)
 
 # A whole trip on simulated parts. The Python gateway starts it, and talks to it as to the board.
 add_executable(cold_chain_trip
   simulation/trip.cpp
   tests/sha256_host.cpp
   tests/simulated_flash.cpp
-  tests/simulated_probes.cpp
   tests/simulated_radio.cpp)
 target_include_directories(cold_chain_trip PRIVATE tests)
-target_link_libraries(cold_chain_trip PRIVATE cold_chain_core)
+target_link_libraries(cold_chain_trip PRIVATE cold_chain_practice)
 
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
