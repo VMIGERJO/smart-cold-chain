@@ -143,6 +143,7 @@
   place-items: center;
   color: var(--second);
   font-weight: 700;
+  line-height: 0.85rem;
 }
 .memory svg {
   display: block;
@@ -183,7 +184,7 @@
 }
 .results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: 1rem;
   font-variant-numeric: tabular-nums;
 }

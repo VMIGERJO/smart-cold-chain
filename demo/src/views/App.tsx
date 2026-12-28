@@ -28,11 +28,11 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
         <Controls control={control} />
         <Chart state={state} />
       </div>
+      <Memory state={state} />
       <div className="halves">
-        <Memory state={state} />
         <LastReadings records={state.records} />
+        <HundredCuts modules={modules} />
       </div>
-      <HundredCuts modules={modules} />
       <Parts />
     </>
   );

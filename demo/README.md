@@ -27,6 +27,10 @@ To avoid installing Emscripten, download the compiled files from the latest run 
 gh run download --name wasm --dir demo/src/wasm
 ```
 
+## Publishing
+
+Cloudflare builds every push to `main` and publishes it only if the C++ tests and `bun run check` pass. Otherwise the old version stays online.
+
 ## After a milestone
 
 Connect the new part in `cpp` and `src/sim`, show it on the page, and change its kind in `src/views/Parts.tsx`.

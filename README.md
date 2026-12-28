@@ -4,6 +4,8 @@ A battery-powered sensor that travels with blood, vaccines or medicines, stores 
 
 Status: milestone M1 is done in simulation: two simulated probes and a log that survives power cuts. Nothing has run on a real board yet.
 
+Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the browser, on simulated hardware.
+
 - [Design of the record log](docs/record-log.md)
 - [Design of the temperature probes](docs/temperature-probes.md)
 - [M1 test report](docs/test-report-m1.md)
@@ -41,6 +43,7 @@ These come last, after all milestones. Until its gate is passed, a result that d
 | `firmware/logger` | The M1 program for the board |
 | `firmware/stack_check` | Checks that ESP-IDF, RadioLib and LiteRT build together. Not for a board |
 | `tests` | Tests for a laptop, with simulated flash and probes |
+| `demo` | The live demo: this code compiled for a browser. See [its README](demo/README.md) |
 
 ## Run the tests
 

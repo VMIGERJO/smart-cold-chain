@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import type { Slot, Snapshot } from "../sim/station.ts";
 import { count } from "./format.ts";
 
-const COLUMNS = 32;
+const COLUMNS = 64;
 const CELL = 10;
 
 /** One path for all squares of a kind, because a thousand elements would be slow. */
