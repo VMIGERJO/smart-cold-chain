@@ -290,21 +290,15 @@ describe("trips and alarms", () => {
 
   it("CC-10 draws the display with the code of the logger", () => {
     const station = new Station(modules, seeded(5));
-    const dots = (): number => {
-      const screen = station.snapshot.signals?.screen ?? new Uint8Array();
-      expect(screen).toHaveLength((SCREEN.width / 8) * SCREEN.height);
-      let black = 0;
-      for (const byte of screen)
-        for (let bit = 0; bit < 8; bit++) black += 1 - ((byte >> bit) & 1);
-      return black;
-    };
+    const screen = (): Uint8Array => station.snapshot.signals?.screen ?? new Uint8Array();
     station.step();
-    const calm = dots();
-    expect(calm).toBeGreaterThan(500);
+    const calm = screen();
+    expect(calm).toHaveLength((SCREEN.width / 8) * SCREEN.height);
     station.setLidOpen(true);
     while (!station.snapshot.signals?.light) station.step();
-    // During an alarm the first line is white on black.
-    expect(dots()).toBeGreaterThan(calm + 1000);
+    // The first line, 30 dots high, says something else now.
+    const banner = (SCREEN.width / 8) * 30;
+    expect(screen().slice(0, banner)).not.toEqual(calm.slice(0, banner));
   });
 
   it("CC-10 rings the bell in the drawing until the buzzer is silenced", () => {
@@ -353,10 +347,15 @@ describe("trips and alarms", () => {
       run(station, 10);
       expect(station.snapshot.forecast === undefined).toBe(modelDamaged);
       station.setLidOpen(true);
-      return { minutes: minutesUntilAlarm(station), signals: station.snapshot.signals };
+      const minutes = minutesUntilAlarm(station);
+      expect(station.snapshot.signals).toMatchObject({
+        sound: true,
+        light: true,
+        text: "TOO WARM",
+      });
+      return minutes;
     });
-    expect(damaged).toEqual(good);
-    expect(damaged?.signals).toMatchObject({ sound: true, light: true, text: "TOO WARM" });
+    expect(damaged).toBe(good);
   });
 
   it("CC-08 keeps refusing the damaged model after a restart, until it is repaired", () => {

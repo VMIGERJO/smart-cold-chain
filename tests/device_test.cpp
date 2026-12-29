@@ -160,6 +160,14 @@ TEST_F(DeviceTest, CC06_TheGatewaySetsTheClockOnlyOnce) {
     EXPECT_EQ(clock.seconds, 1'900'000'120U);
 }
 
+TEST_F(DeviceTest, CC06_ATripSaysWhetherTheClockWasSet) {
+    Start();
+    EXPECT_FALSE(running->trips.Current().clock_was_set);
+    clock.Set(1'900'000'000);
+    Start();
+    EXPECT_TRUE(running->trips.Current().clock_was_set);
+}
+
 TEST_F(DeviceTest, CC08_AHangingModelCostsOneRestart) {
     Start();
     model.hangs = true;

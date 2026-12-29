@@ -74,6 +74,7 @@ TEST_F(ConsoleTest, CC01_CalibratesTheLoadProbe) {
     EXPECT_EQ(Say("calibrate"), "set the time first");
     Say("time 1900000000");
     EXPECT_EQ(Say("calibrate"), "ok calibration 1");
+    EXPECT_EQ(Say("calibrate"), "measure the points 1, 2 and 3 first");
     Start();
     Minute(5);
     EXPECT_EQ(Stored().back().reading.load.centi_celsius, 500);

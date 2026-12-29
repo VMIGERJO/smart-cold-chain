@@ -17,7 +17,9 @@ public:
     void PullLow() override;
     void Release() override;
     bool IsHigh() override;
-    void WaitMicros(std::uint32_t micros) override { now_ += micros; }
+    void WaitMicros(std::uint32_t micros) override {
+        now_ += micros + (is_low_ && !exact_ ? interruption_ : 0);
+    }
     void BeginExact() override;
     void EndExact() override;
 

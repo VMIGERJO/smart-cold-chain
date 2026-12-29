@@ -39,6 +39,23 @@ protected:
     Ds18b20 air{bus, id_2};
 };
 
+// The insulation breaks at the first pulse, and the wire never comes up again.
+class BreakingWire : public WirePin {
+public:
+    void PullLow() override { broken = true; }
+    void Release() override {}
+    bool IsHigh() override { return !broken; }
+    void WaitMicros(std::uint32_t) override {}
+    void BeginExact() override {}
+    void EndExact() override {}
+    bool broken = false;
+};
+
+TEST(PinOneWire, CC06_AWireThatStaysLowIsNoAnswer) {
+    BreakingWire wire;
+    EXPECT_FALSE(PinOneWire(wire).Reset());
+}
+
 TEST_P(PinOneWireTest, CC06_MeasuresThroughThePin) {
     const Reading reading = Measure();
     EXPECT_EQ(reading.load, (SensorReading{-1013, SensorStatus::kOk}));

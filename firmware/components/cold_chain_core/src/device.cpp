@@ -52,7 +52,6 @@ Signals Device::Output() const {
 void Device::Minute() {
     if (HasFault()) {
         Open();
-        fault_seen_ = fault_seen_ && HasFault();
     }
     const Alarm before = parts_.logger.Alarms().Current();
     reading_ = parts_.logger.Measure(Now(), parts_.clock.IsSet());
