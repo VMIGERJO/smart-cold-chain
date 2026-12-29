@@ -21,6 +21,7 @@ idf_component_register(
     src/record_log.cpp
     src/record_receiver.cpp
     src/record_sender.cpp
+    src/screens.cpp
     src/sharp_display.cpp
     src/trip.cpp
     src/trip_keeper.cpp

@@ -1,39 +1,9 @@
 #include "cold_chain/device.hpp"
 
-#include <cstdio>
-#include <cstdlib>
+#include "cold_chain/screens.hpp"
 
 namespace cold_chain {
 namespace {
-
-using Text = char[24];
-
-constexpr int kMargin = 4;
-
-// The largest letters that fit, up to `scale`.
-void Banner(Picture& picture, const char* text) {
-    picture.Fill(0, 0, Picture::kWidth, 33, true);
-    const int scale = Picture::TextWidth(text, 3) <= Picture::kWidth - 2 * kMargin ? 3 : 2;
-    picture.Text((Picture::kWidth - Picture::TextWidth(text, scale)) / 2, scale == 3 ? 6 : 10, scale,
-                 text, false);
-}
-
-// One of the three lines at the bottom.
-void BottomLine(Picture& picture, int line, const char* text) {
-    picture.Text(kMargin / 2, 84 + 20 * line, 2, text);
-}
-
-const char* NameOf(Profile profile) {
-    switch (profile) {
-        case Profile::kCold:
-            return "COLD STORAGE";
-        case Profile::kRedCells:
-            return "RED CELLS";
-        case Profile::kPlatelets:
-            return "PLATELETS";
-    }
-    return "";
-}
 
 Profile After(Profile profile) {
     switch (profile) {
@@ -45,10 +15,6 @@ Profile After(Profile profile) {
             break;
     }
     return Profile::kCold;
-}
-
-void PrintLimits(Text& out, const char* before, const Limits& limits) {
-    std::snprintf(out, sizeof(out), "%s%d TO %d", before, limits.low / 100, limits.high / 100);
 }
 
 }  // namespace
@@ -200,81 +166,28 @@ std::uint32_t Device::NotSent() const {
 
 void Device::Show() {
     Picture picture;
+    const std::uint32_t not_sent = NotSent();
     switch (screen_) {
-        case Screen::kReading:
-            DrawReading(picture);
+        case Screen::kReading: {
+            ReadingFacts facts;
+            facts.banner = Output().text;
+            facts.load = reading_.load;
+            facts.trip = trip_ == TripStatus::kOk ? &parts_.trips.Current() : nullptr;
+            facts.not_sent = not_sent;
+            facts.stored = stored_;
+            facts.clock_is_set = parts_.clock.IsSet();
+            facts.forecast_is_off = parts_.predictor.IsOff();
+            DrawReading(picture, facts);
             break;
+        }
         case Screen::kChoose:
-            DrawChoose(picture);
+            DrawChoice(picture, choice_, start_failed_);
             break;
         case Screen::kLosing:
-            DrawLosing(picture);
+            DrawLoss(picture, HasFault() ? nullptr : &not_sent);
             break;
     }
     parts_.display.Show(picture);
-}
-
-void Device::DrawReading(Picture& picture) const {
-    Banner(picture, Output().text);
-    Text text = "--.-";
-    if (reading_.load.status == SensorStatus::kOk) {
-        const int tenths = (std::abs(reading_.load.centi_celsius) + 5) / 10;
-        std::snprintf(text, sizeof(text), "%s%d.%d",
-                      reading_.load.centi_celsius < 0 && tenths > 0 ? "-" : "", tenths / 10,
-                      tenths % 10);
-    }
-    picture.Text(kMargin, 41, 5, text);
-    picture.Text(Picture::kWidth - 14, 41, 2, "C");
-
-    if (trip_ != TripStatus::kOk) {
-        return;
-    }
-    PrintLimits(text, "LIMIT ", parts_.trips.Current().limits);
-    BottomLine(picture, 0, text);
-    const std::uint32_t waiting = NotSent();
-    if (waiting == 0) {
-        BottomLine(picture, 1, "ALL SENT");
-    } else {
-        std::snprintf(text, sizeof(text), "%lu NOT SENT", static_cast<unsigned long>(waiting));
-        BottomLine(picture, 1, text);
-    }
-    if (stored_ != LogStatus::kOk) {
-        BottomLine(picture, 2, stored_ == LogStatus::kFull ? "MEMORY FULL" : "NOT STORED");
-    } else if (!parts_.clock.IsSet()) {
-        BottomLine(picture, 2, "CLOCK NOT SET");
-    } else if (parts_.predictor.IsOff()) {
-        BottomLine(picture, 2, "NO FORECAST");
-    } else {
-        std::snprintf(text, sizeof(text), "TRIP %lu",
-                      static_cast<unsigned long>(parts_.trips.Current().number));
-        BottomLine(picture, 2, text);
-    }
-}
-
-void Device::DrawChoose(Picture& picture) const {
-    Banner(picture, start_failed_ ? "TRY AGAIN" : "LIMITS?");
-    Limits limits;
-    FindLimits(choice_, limits);
-    Text text;
-    PrintLimits(text, "", limits);
-    picture.Text(kMargin, 42, 3, text);
-    picture.Text(kMargin, 70, 2, NameOf(choice_));
-    BottomLine(picture, 1, "PRESS: NEXT");
-    BottomLine(picture, 2, "HOLD: START");
-}
-
-void Device::DrawLosing(Picture& picture) const {
-    Banner(picture, "NOT SENT");
-    Text text;
-    if (HasFault()) {
-        std::snprintf(text, sizeof(text), "OLD READINGS");
-    } else {
-        std::snprintf(text, sizeof(text), "%lu READINGS", static_cast<unsigned long>(NotSent()));
-    }
-    picture.Text(kMargin, 44, 2, text);
-    picture.Text(kMargin, 64, 2, "WILL BE LOST");
-    BottomLine(picture, 1, "PRESS: BACK");
-    BottomLine(picture, 2, "HOLD: ERASE");
 }
 
 }  // namespace cold_chain

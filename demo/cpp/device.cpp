@@ -7,6 +7,7 @@
 
 #include "cold_chain/logger.hpp"
 #include "cold_chain/model_predictor.hpp"
+#include "cold_chain/screens.hpp"
 
 using namespace cold_chain;
 
@@ -127,6 +128,8 @@ struct Device {
     std::optional<ModelPredictor> predictor{std::in_place, PageSha256};
     Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, *predictor}};
     Calibration new_calibration;
+    bool model_is_damaged = false;
+    Picture picture;
 };
 
 Device device;
@@ -206,6 +209,7 @@ TO_PAGE(load_model) void load_model(int damaged) {
     ModelBytes bytes = kForecastModel;
     bytes.size -= damaged ? 1 : 0;
     device.predictor.emplace(PageSha256, bytes);
+    device.model_is_damaged = damaged != 0;
 }
 TO_PAGE(warning) int warning() { return static_cast<int>(device.logger.CurrentWarning()); }
 
@@ -213,6 +217,24 @@ TO_PAGE(warning) int warning() { return static_cast<int>(device.logger.CurrentWa
 TO_PAGE(sound) int sound() { return device.logger.Output().sound; }
 TO_PAGE(light) int light() { return device.logger.Output().light; }
 TO_PAGE(display) const char* display() { return device.logger.Output().text; }
+// Draws the display of the logger, with the code that the board uses. The answer points to its dots:
+// 144 lines of 21 bytes, the leftmost dot in the lowest bit, and a 1 is white.
+TO_PAGE(draw_screen) const std::uint8_t* draw_screen(int measured) {
+    ReadingFacts facts;
+    facts.banner = device.logger.Output().text;
+    if (measured) {
+        facts.load = device.logger.LastReading().load;
+    } else {
+        facts.load.status = SensorStatus::kNotMeasured;
+    }
+    facts.trip = &device.trips.Current();
+    facts.not_sent = device.sender.NotSent();
+    facts.clock_is_set = true;
+    facts.forecast_is_off = device.model_is_damaged;
+    device.picture = Picture{};
+    DrawReading(device.picture, facts);
+    return device.picture.At(0).data();
+}
 TO_PAGE(acknowledge) void acknowledge() { device.logger.Alarms().Acknowledge(); }
 
 TO_PAGE(read_all) int read_all() {

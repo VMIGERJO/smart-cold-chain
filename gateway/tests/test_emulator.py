@@ -9,6 +9,7 @@ import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -62,8 +63,120 @@ def run(name: str, *options: str) -> Run:
     return Run(TestClient(app, base_url="http://localhost"), events)
 
 
-def test_a_short_trip() -> None:
-    short = run("short", "--minutes", "5", "--do", f"1:say time {START + 60};press 2500")
-    print(short.events)
-    listed = short.client.get("/api/trips").json()
-    assert len(listed) == 1
+def trips(done: Run) -> list[dict[str, Any]]:
+    """The trips at the gateway, oldest first."""
+    listed = done.client.get("/api/trips").json()
+    found = [done.client.get(f"/api/trips/{trip['id']}").json() for trip in listed]
+    return sorted(found, key=lambda trip: trip["number"])
+
+
+# Pressing once skips to red cells, holding starts the trip.
+START_BY_BUTTON = f"1:say time {START + 60};press 100;press 2500"
+
+
+@pytest.fixture(scope="module")
+def journey() -> Run:
+    """Four hours with an open lid, a long time out of reach and three power cuts."""
+    return run(
+        "journey",
+        *("--minutes", "240", "--profile", "2", "--do", START_BY_BUTTON),
+        *("--lid-open", "60-130", "--out-of-reach", "80-150", "--do", "100:press 100"),
+        *("--power-off", "170-180", "--power-off", "200-201", "--power-off", "215-216"),
+        *("--do", "239:say status"),
+    )
+
+
+def test_cc02_limits_are_chosen_with_the_button(journey: Run) -> None:
+    [trip] = trips(journey)
+    assert (trip["profile"], trip["low"], trip["high"]) == ("red_cells", 200, 600)
+    assert trip["simulated"] is True
+    shown = [value for minute, value in journey.values("shows") if minute == 1]
+    assert any("COLD STORAGE" in value for value in shown)
+    assert "RED CELLS" in " ".join(shown)
+
+
+def test_cc05_every_reading_arrives(journey: Run) -> None:
+    [trip] = trips(journey)
+    assert trip["summary"]["missing_records"] == 0
+    # The trip starts after the first minute. During a power cut nothing is measured, and the
+    # reading of the minute in which the power fails may or may not have been stored.
+    power_was_off = 10 + 1 + 1
+    records = trip["summary"]["records"]
+    assert 239 - power_was_off <= records <= 239 - power_was_off + 3
+    status = journey.values("said")[-1][1]
+    assert " damaged 0 " in status
+    assert "clock set" in status
+
+
+def test_cc06_the_time_is_right_after_a_power_cut(journey: Run) -> None:
+    [trip] = trips(journey)
+    times = [time for time, _, _ in trip["readings"]]
+    assert times == sorted(times)
+    # The last reading comes after the gateway told the time again.
+    assert abs(times[-1] - (START + 240 * 60)) < 120
+
+
+def test_cc08_cc10_the_alarm_sounds_until_someone_presses(journey: Run) -> None:
+    [trip] = trips(journey)
+    [alarm] = trip["summary"]["alarms"]
+    assert alarm["kind"] == "too_warm"
+    first = next(time for time, load, _ in trip["readings"] if load > 600)
+    assert alarm["from"] == first
+    pins = journey.values("pins")
+    sounding = [minute for minute, value in pins if value == "11"]
+    silent = [minute for minute, value in pins if value == "01"]
+    assert sounding
+    # Buzzer and light go on and off about once a second.
+    assert len(sounding) > 60
+    assert min(sounding) < 100
+    assert max(minute for minute in sounding if minute < 170) == 100
+    assert min(silent) == 100
+    assert any("TOO WARM" in value for _, value in journey.values("shows"))
+
+
+def test_a_signed_report_comes_out(journey: Run) -> None:
+    [trip] = trips(journey)
+    answer = journey.client.post(f"/api/trips/{trip['id']}/report")
+    checked = journey.client.post("/api/check", content=answer.text).json()
+    assert checked["valid"] is True
+    assert checked["trip"] == trip
+
+
+def test_cc05_every_start_was_expected(journey: Run) -> None:
+    power_on = "1"
+    assert [reason for _, reason in journey.values("boot")] == [power_on] * 4
+
+
+def test_cc08_a_hanging_model_costs_one_restart() -> None:
+    done = run(
+        "hanging-model",
+        *("--minutes", "40", "--do", f"1:say time {START + 60};press 2500"),
+        *("--lid-open", "2-40", "--hang", "30", "--do", "39:say status"),
+    )
+    [first, second] = done.values("boot")
+    assert first == (0, "1")
+    assert second[0] == 30
+    assert second[1] in ("6", "7")  # the watchdog for tasks, or that for interrupts
+    [trip] = trips(done)
+    # Nothing is lost: the reading was stored and sent before the model started.
+    assert trip["summary"]["records"] == 39
+    assert trip["summary"]["missing_records"] == 0
+    # The alarm was on, and its sound went on during the hang.
+    assert trip["summary"]["alarms"][0]["kind"] == "too_warm"
+    during = [value for minute, value in done.values("pins") if minute == 30]
+    assert len([value for value in during if value == "11"]) > 40
+    assert "forecast off" in done.values("said")[-1][1]
+
+
+def test_cc05_survives_power_cuts_at_any_moment() -> None:
+    cuts = [option for i in range(5, 65, 3) for option in ("--power-off", f"{i}-{i + 1}")]
+    done = run(
+        "power-cuts",
+        *("--minutes", "70", "--do", f"1:say time {START + 60};press 2500", *cuts),
+        *("--do", "69:say status"),
+    )
+    assert len(done.values("boot")) == 21
+    [trip] = trips(done)
+    assert trip["summary"]["missing_records"] == 0
+    assert 69 - 20 <= trip["summary"]["records"] <= 69
+    assert " damaged 0 " in done.values("said")[-1][1]

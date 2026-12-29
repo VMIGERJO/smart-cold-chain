@@ -72,6 +72,7 @@ add_library(cold_chain_core
   ${CORE}/src/record_log.cpp
   ${CORE}/src/record_receiver.cpp
   ${CORE}/src/record_sender.cpp
+  ${CORE}/src/screens.cpp
   ${CORE}/src/sharp_display.cpp
   ${CORE}/src/trip.cpp
   ${CORE}/src/trip_keeper.cpp)

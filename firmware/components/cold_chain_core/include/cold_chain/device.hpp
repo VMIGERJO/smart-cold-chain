@@ -75,9 +75,6 @@ private:
     bool HasFault() const { return trip_ != TripStatus::kOk && trip_ != TripStatus::kNoTrip; }
     void Open();
     void Show();
-    void DrawReading(Picture& picture) const;
-    void DrawChoose(Picture& picture) const;
-    void DrawLosing(Picture& picture) const;
     std::uint32_t NotSent() const;
 
     Parts parts_;
