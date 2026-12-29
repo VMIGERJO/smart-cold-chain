@@ -44,7 +44,8 @@ FetchContent_MakeAvailable(radiolib)
 file(GLOB_RECURSE RADIOLIB_SOURCES ${radiolib_SOURCE_DIR}/src/*.cpp)
 list(FILTER RADIOLIB_SOURCES EXCLUDE REGEX "/src/hal/")
 add_library(radiolib STATIC ${RADIOLIB_SOURCES})
-target_compile_options(radiolib PRIVATE -w)
+# It copies 0 bytes from a null pointer for commands without data. That is harmless.
+target_compile_options(radiolib PRIVATE -w -fno-sanitize=nonnull-attribute)
 target_include_directories(radiolib SYSTEM PUBLIC ${radiolib_SOURCE_DIR}/src)
 
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
