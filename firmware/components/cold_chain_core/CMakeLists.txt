@@ -5,6 +5,8 @@ idf_component_register(
     src/calibration_store.cpp
     src/ds18b20.cpp
     src/duty_cycle.cpp
+    src/forecast.cpp
+    src/history.cpp
     src/host_records.cpp
     src/logger.cpp
     src/lora.cpp

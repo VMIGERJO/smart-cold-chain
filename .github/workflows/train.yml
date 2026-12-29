@@ -1,0 +1,27 @@
+name: train
+# TensorFlow is large, so the model is trained here and not on a laptop. Download the result with
+#   gh run download --name model --dir firmware/components/cold_chain_model/src
+on:
+  push:
+    paths: [model/**, .github/workflows/train.yml]
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libssl-dev
+      - run: cmake -G Ninja -S . -B build
+      - run: cmake --build build --target cold_chain_forecast
+      - run: build/cold_chain_forecast samples build/samples
+      - run: pipx install uv==0.9.7
+      - run: uv run --no-project --python 3.13 --with tensorflow==2.22.1 model/train.py build/samples build/model
+      - uses: actions/upload-artifact@v7
+        with:
+          name: model
+          path: build/model

@@ -29,6 +29,8 @@ add_library(cold_chain_core
   ${CORE}/src/calibration_store.cpp
   ${CORE}/src/ds18b20.cpp
   ${CORE}/src/duty_cycle.cpp
+  ${CORE}/src/forecast.cpp
+  ${CORE}/src/history.cpp
   ${CORE}/src/host_records.cpp
   ${CORE}/src/logger.cpp
   ${CORE}/src/lora.cpp
@@ -44,6 +46,7 @@ target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 # The simulated cool box, and trips with it to practise a prediction on.
 add_library(cold_chain_practice STATIC
   simulation/cool_box.cpp
+  simulation/forecast_score.cpp
   simulation/practice_files.cpp
   simulation/practice_trip.cpp
   tests/simulated_probes.cpp)
@@ -54,6 +57,9 @@ target_link_libraries(cold_chain_practice PUBLIC cold_chain_core)
 
 add_executable(cold_chain_practice_trips simulation/practice_trips.cpp)
 target_link_libraries(cold_chain_practice_trips PRIVATE cold_chain_practice)
+
+add_executable(cold_chain_forecast simulation/forecast.cpp)
+target_link_libraries(cold_chain_forecast PRIVATE cold_chain_practice)
 
 add_executable(cold_chain_tests
   tests/alarm_test.cpp
