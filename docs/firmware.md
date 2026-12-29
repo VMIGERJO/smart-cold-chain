@@ -83,7 +83,7 @@ QEMU is a program that imitates a chip and runs the same compiled code. Espressi
 
 `cold_chain_bench` on the host plays the rest: the cool box, the gateway's side of the radio, a finger on the button, and the power cable. It pulls the power by killing QEMU, and keeps the file with the flash. The Python gateway receives the records from it, and exports the signed report at the end.
 
-The emulated chip skips the time in which it only waits, so a trip of hours takes minutes.
+The emulated chip skips the time in which it only waits, so a trip of hours takes minutes. That works only when both processor cores wait. The board leaves the second one off, but QEMU always runs it, so the emulator program puts it to sleep first.
 
 `gateway/tests/test_emulator.py` has the tests. GitHub runs them at every push.
 

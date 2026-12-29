@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include "esp32s3/rom/ets_sys.h"
+#include "esp_attr.h"
 #include "esp_platform/psa_sha256.hpp"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -41,9 +43,18 @@ bool FromHex(const std::string& text, Message& out) {
     return true;
 }
 
+// On a board the second processor core stays off. The emulator always runs it, in a loop that never
+// waits, so it would never skip the time in which the first core has nothing to do.
+IRAM_ATTR void Park() {
+    while (true) {
+        asm volatile("waiti 15");  // sleeps until an interrupt that nothing can block
+    }
+}
+
 }  // namespace
 
 SimulatedBoard::SimulatedBoard() {
+    ets_set_appcpu_boot_addr(reinterpret_cast<std::uint32_t>(&Park));
     probes_.Add(kLoadProbe, 0);
     probes_.Add(kAirProbe, 0);
     bench_.Ask("boot " + std::to_string(static_cast<int>(esp_reset_reason())));
