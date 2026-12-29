@@ -13,19 +13,19 @@ Each record is 64 bytes. Numbers are stored lowest byte first.
 | Bytes | Field |
 | --- | --- |
 | 0 | Marker, always `0xCC` |
-| 1 | Layout version, now 3 |
-| 2 | Flags: bit 0 is set when the clock had been set |
+| 1 | Layout version, now 4 |
+| 2 | Flags. Bit 0: the clock had been set. Bits 1 and 2, the lid since the record before: 0 unknown, 1 closed, 2 opened. Bit 3: the [battery](battery.md) is low |
 | 3 | [Alarm](trips.md) after this reading: 0 none, 1 too cold, 2 too warm, 3 no reading |
 | 4-7 | Sequence number |
 | 8-11 | Time in seconds since 1970, or since power-on if the clock was not set |
 | 12-19 | Device ID |
-| 20-23 | Load sensor: hundredths of a °C, status, spare |
-| 24-27 | Air sensor: the same |
+| 20-23 | Load sensor: hundredths of a °C, status. Byte 23 is the battery voltage in steps of 25 mV, or 0 |
+| 24-27 | Air sensor: hundredths of a °C, status, spare |
 | 28-29 | Number of the [calibration](calibration.md) that corrected the load temperature, or 0 |
 | 30-31 | The same for the air temperature |
 | 32-63 | SHA-256 of the previous record's hash followed by bytes 0-31 |
 
-Version 1 had zeros in bytes 28-31, so its records are read as not calibrated. Versions 1 and 2 had a zero in byte 3.
+Version 1 had zeros in bytes 28-31, so its records are read as not calibrated. Versions 1 and 2 had a zero in byte 3. Versions 1 to 3 had zeros for the lid and the battery. A log can hold records of version 3 and 4 after an update, and the gateway reads both.
 
 Because each hash includes the one before, changing a record breaks the link to the next. The first record is linked to the hash of its [trip](trips.md). The size is a multiple of 32 because encrypted flash on the ESP32-S3 is written in blocks of 32 bytes.
 

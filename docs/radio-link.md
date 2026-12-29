@@ -9,7 +9,7 @@ The device sends each stored record to a gateway by LoRa, a slow radio technique
 3. The gateway stores the record and answers with the number of the next record it needs.
 4. The device continues from that number.
 
-After a restart or a message without an answer, the device first tells which [trip](trips.md) it is on and asks where the gateway is. That question is short, so an hour out of reach costs little airtime. Neither side has to remember anything else: the device doesn't write to its flash for the radio.
+After a restart or a message without an answer, the device first tells which [trip](trips.md) it is on and asks where the gateway is. That question is short, so an hour out of reach costs little airtime. Apart from the numbers for the [encryption](#encryption), neither side has to remember anything.
 
 ## Messages
 
@@ -17,16 +17,30 @@ Numbers are stored lowest byte first. The tag is the first 8 bytes of the hash o
 
 | Message | Bytes | Contents |
 | --- | --- | --- |
-| Question | 35 | Kind, the 26 bytes of the trip that are in use, tag of the trip |
-| Records | 21 + 14 per record | Kind, device ID, number the gateway needs, tag of the last record, then 1 to 10 records |
-| Records after a gap | 57 + 14 per record | The same, with the number of the first record and the full hash before it |
-| Answer | 25 | Kind, device ID, number of the next record needed, tag of the record before it, the time |
+| Question | 60 | Kind, the 26 bytes of the trip that are in use, tag of the trip |
+| Records | 38 + 15 per record | Kind, number the gateway needs, tag of the last record, then 1 to 10 records |
+| Records after a gap | 74 + 15 per record | The same, with the number of the first record and the full hash before it |
+| Answer | 34 | Kind, number of the next record needed, tag of the record before it, the time |
+
+The sizes include 25 bytes of encryption for a message of the device, and 17 for an answer.
 
 The time is only in the answer to a question. A device uses it when nobody set its clock since it got power, and ignores it otherwise.
 
-A record of 64 bytes travels as 14: time, two temperatures, two calibration numbers, one status byte and the alarm. The gateway knows the rest or can calculate it.
+A record of 64 bytes travels as 15: time, two temperatures, two calibration numbers, one status byte, one byte for the alarm, lid and low battery, and the battery voltage. Records of layout version 3 travel with a mark, so the gateway rebuilds the same bytes. The gateway knows the rest or can calculate it.
 
 If the device finds a damaged record in its log, it skips it and says which numbers are missing. The gateway then has a visible gap.
+
+## Encryption
+
+Every message is encrypted with AES-256-GCM. That hides the contents and adds a tag of 16 bytes that only someone with the key can make, so a changed message is refused. The code comes from Mbed TLS: the version in ESP-IDF on the chip, and TF-PSA-Crypto 1.1.2 in the tests.
+
+**The key.** `python -m cold_chain_gateway pair` makes a random key and sends it to both boards over their USB cables. It is not shown or stored on the computer. Each board keeps it in a part of its flash of 8 kB. A board without a key sends nothing, and the display says NOT PAIRED. Records are still stored.
+
+**A number for every message.** AES-GCM is broken when two messages use the same number (the nonce) with one key. The device therefore counts in two parts. The session goes up at every start and is in flash before the first message leaves. The counter goes up with each message and is only in memory. If a power cut damages the slot with the session, the device skips ahead by the number of damaged slots. The key and the session are in the same slot, so one cannot be lost without the other.
+
+**Old messages.** The gateway ignores a message whose number is not higher than the last. After a restart it only accepts a question first, and it stores the number of that question in flash before it answers. An answer uses the number of the message that it answers, so an old answer is of no use either.
+
+**What others can still see:** that a logger is there, when it sends, how long the messages are, and the 9 bytes with the kind and number.
 
 ## Airtime (CC-09)
 
@@ -36,11 +50,13 @@ The settings are designed with reference to ETSI EN 300 220-2 V3.3.1 (March 2025
 
 | Situation, at spreading factor 9 and 125 kHz | Airtime |
 | --- | --- |
-| One record | 0.25 s |
-| Ten records in one message | 0.82 s |
-| Question | 0.25 s |
-| Answer | 0.21 s |
-| A normal hour, 60 records | 14.8 s for the device, 12.3 s for the gateway |
+| One record | 0.33 s |
+| Ten records in one message | 0.94 s |
+| Question | 0.37 s |
+| Answer | 0.25 s |
+| A normal hour, 60 records | 19.7 s for the device, 14.8 s for the gateway |
+
+Encryption costs the device about 5 seconds an hour. After an hour out of reach, everything still arrives in the first minute. After a day it takes about six hours.
 
 ## The real radio
 
@@ -58,8 +74,10 @@ After listening, the chip goes to sleep and keeps its settings. If a command fai
 
 ## Known limits
 
-- **Messages are neither encrypted nor signed.** Anyone near can read them, and someone who builds their own radio could send false records or answers, or set the clock of a device that just got its batteries. The records in the device stay as they are.
-- **One gateway can answer two devices** that each send every minute, because of its own duty cycle. More devices need answers in a band with a higher limit, or a longer time between messages.
+- **Someone who holds a board can read its key** with a USB cable, because the flash is not encrypted. The chip can encrypt it, but that can't be undone, so it is not switched on. Pair again when a board was lost.
+- **If the newest slot in the flash of the gateway gets damaged,** it could accept the last question a second time. The records in it would still have to match the chain of hashes.
+- **A stranger can still jam the radio.** Readings then wait in the device.
+- **One gateway board serves one logger,** because it holds one key. A second logger that sends every minute would also need more airtime for its answers than the gateway has.
 - **Two devices that send at the same moment** disturb each other, and will do so again a minute later. There is no random delay yet.
 - **If the last record in the log is damaged after it was sent,** the gateway has a record that the device doesn't. The device notices, reports `kDisagrees` and sends nothing more until the next trip.
 - Records of layout version 1 cannot be sent. No board has ever stored one.

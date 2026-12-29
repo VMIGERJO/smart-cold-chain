@@ -64,4 +64,4 @@ The logger takes 355 kB of the 3 MB for programs, model included, and 75 kB of t
 - The gateway board. Its program compiles for the chip, but only its parts were tested, on a laptop.
 - The environmental tests. [The plan](environmental-test-plan.md) is written and nothing in it was done.
 
-Not built yet: a driver for the lid switch, a warning for a low battery, and encryption or signatures for the radio messages.
+The lid switch, the battery warning and the encryption came later and have [their own report](test-report-lid-battery-radio.md).

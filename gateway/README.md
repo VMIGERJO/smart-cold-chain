@@ -10,6 +10,14 @@ uv run python -m cold_chain_gateway run --serial /dev/cu.usbmodem101
 
 The name of the port differs for each computer. No real board has been on it yet.
 
+The board and the logger need the same radio key. Connect both and pair them once:
+
+```bash
+uv run python -m cold_chain_gateway pair --logger /dev/cu.usbmodem101 --gateway /dev/cu.usbmodem201
+```
+
+This makes a new random key and shows only the start of its hash. Pairing again replaces the key.
+
 ## Try it with a simulated cool box
 
 This needs the program from the main README (`cmake --build build`), [uv](https://docs.astral.sh/uv/) and, for the dashboard, `bun install` and `bun run dashboard` in `../demo`.

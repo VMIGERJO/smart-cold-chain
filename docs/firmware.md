@@ -21,9 +21,11 @@ The drivers don't touch the chip themselves. They ask a small interface to pull 
 4. Send what the gateway doesn't have yet.
 5. Calculate the forecast.
 
+The battery voltage is measured in step 1, and the state of the lid goes into the same record.
+
 The most important step comes first, so a later one that fails can't stop it.
 
-A second task drives the buzzer and the light and reads the button, every 50 ms. The alarm therefore goes on while the first task waits for the radio, and a press stops the sound at once.
+A second task drives the buzzer and the light and reads the button and the lid switch, every 50 ms. The alarm therefore goes on while the first task waits for the radio, and a press stops the sound at once.
 
 ## One button
 
@@ -41,12 +43,13 @@ One line of text each, for work at a desk.
 
 | Command | What it does |
 | --- | --- |
-| `status` | Trip, records, clock and forecast |
+| `status` | Trip, records, clock, forecast, lid, battery and whether there is a radio key |
 | `time <seconds since 1970>` | Sets the clock |
 | `probe load`, `probe air` | Remembers the number of the only probe that is plugged in. Used after a restart |
 | `trip <1, 2 or 3>`, with `erase` | Starts a trip with that profile. `erase` also loses unsent readings |
 | `point <1, 2 or 3> <°C>` | Measures a calibration point beside a reference thermometer |
 | `calibrate` | Stores the three points |
+| `key <64 hexadecimal digits>` | Stores a new radio key. The answer has the first 8 digits of its hash. The [gateway program](../gateway/README.md) sends this when it pairs two boards |
 
 ## Clock
 
@@ -75,7 +78,16 @@ Taken from the documentation of the makers. Check them on the first board.
 | GPIO6 | Buzzer |
 | GPIO7, 8, 9 | SPI clock, data in, data out. Shared by radio and display |
 | GPIO38 to 42 | Radio: receiver on, interrupt, busy, select, reset |
-| GPIO1, GPIO44 | Kept free for the battery voltage and the lid switch |
+| GPIO1 | Battery voltage, halved by two resistors of 1 MΩ, with 100 nF to ground |
+| GPIO44 | Lid switch, to ground when the lid is closed |
+
+## Lid switch (CC-06)
+
+A reed switch has two thin strips of metal that touch when a magnet is near. The magnet is in the lid. A closed lid connects the pin to ground, so a broken wire looks like an open lid and gets noticed.
+
+A level counts after 200 ms, because contacts bounce and a bump can move the magnet. An opening between two readings goes into the next record, also when the lid is closed again by then. The display says LID OPEN within a second. The lid gives no sound.
+
+A closed lid lets about 70 µA through the pull-up resistor of the chip. That is some 3 mAh in 48 hours.
 
 ## The emulator
 
@@ -92,7 +104,7 @@ The emulated chip skips the time in which it only waits, so a trip of hours take
 ## Known limits
 
 - **Real pins, SPI, sleep and USB** were compiled, but never ran.
-- **The lid switch has no driver**, and the battery voltage is not measured, so nothing warns of a battery that is almost empty.
+- **The lid switch and the battery measurement** have only run with simulated pins. The emulator has no ADC, the part of the chip that measures a voltage. The level of the [battery warning](battery.md) is an estimate.
 - **While old records are being sent**, up to a quarter of a minute, the menu reacts late. The button still stops the sound.
 - **After a restart the display counts every reading as not sent**, until the gateway answers. That takes two or three minutes.
 - **The display needs a changing signal every second.** During a hang it gets none for 30 seconds.

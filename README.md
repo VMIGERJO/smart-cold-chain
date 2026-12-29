@@ -15,6 +15,7 @@ Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the brows
 - [Design of the heat model and the practice trips](docs/heat-model.md)
 - [Design of the forecast](docs/forecast.md)
 - [Design of the firmware](docs/firmware.md)
+- [Battery warning](docs/battery.md)
 - [Environmental test plan](docs/environmental-test-plan.md)
 - [M1 test report](docs/test-report-m1.md)
 - [M2 test report](docs/test-report-m2.md)
@@ -23,6 +24,7 @@ Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the brows
 - [M5 test report](docs/test-report-m5.md)
 - [M6 test report](docs/test-report-m6.md)
 - [M7 test report](docs/test-report-m7.md)
+- [Test report of the lid switch, battery warning and encryption](docs/test-report-lid-battery-radio.md)
 
 ## Milestones
 
@@ -67,7 +69,7 @@ These come last, after all milestones. Until its gate is passed, a result that d
 
 ## Run the tests
 
-Needs CMake, Ninja and a C++17 compiler. GoogleTest and LiteRT for Microcontrollers are downloaded on the first build.
+Needs CMake, Ninja and a C++17 compiler. GoogleTest, LiteRT for Microcontrollers and TF-PSA-Crypto are downloaded on the first build.
 
 ```bash
 cmake -G Ninja -S . -B build && cmake --build build && ctest --test-dir build -j 8

@@ -10,14 +10,14 @@ The page at coldchain.jordivanmigerode.be. It runs the C++ code of this reposito
 - `cpp/hardware.cpp` does the same with the flash, probe and radio simulators from `../tests`, and the heat model of the cool box from `../simulation`.
 - `cpp/practice.cpp` makes the same practice trips as the program `cold_chain_practice_trips`.
 - `src/sim` connects the three. A power cut stops the device code in the middle of a write and throws that instance away, so its memory is really gone. Switching on starts a new instance, which finds only the flash.
-- The last three sectors of the simulated flash hold the trips and the calibrations, apart from the records.
+- The last five sectors of the simulated flash hold the radio key, the trips and the calibrations, apart from the records.
 - `src/report` runs the gateway's Python files with [Pyodide](https://pyodide.org/en/stable/), in a worker beside the page. The site serves Pyodide itself, about 6 MB compressed, and a browser downloads it only when someone asks for a report.
 - `src/diagram` has the drawing of the portfolio page on jordivanmigerode.be. The page fills in the `data-live` texts, keeps the drawing in view and uses it as the menu.
 - `dashboard` is the screen of the gateway program. It shares its trip view with the demo and is not published.
 - `src/sim/check.ts` keeps its own list of confirmed readings, and compares it with what the device reads back after each cut, and with what the gateway received.
 - `src/views` is the page, in Preact. The general look comes from the [ui-kit](https://github.com/VMIGERJO/ui-kit) package.
 
-SHA-256 comes from the `@noble/hashes` library. The memory is 64 KB instead of 4 MB, so a visitor can see it fill.
+SHA-256 comes from the `@noble/hashes` library and AES-256-GCM from `@noble/ciphers`. The page makes a new random radio key at every visit. The memory is 64 KB instead of 4 MB, so a visitor can see it fill.
 
 ## Commands
 

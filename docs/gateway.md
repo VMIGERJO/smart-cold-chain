@@ -30,6 +30,8 @@ A report is a JSON Web Signature (RFC 7515) with an Ed25519 key, named as in RFC
 - a summary with the extremes, alarms and periods without readings,
 - whether the trip was simulated.
 
+From a logger that records them, the summary also has the openings of the lid, the last battery voltage and since when the battery was low. Reports from before that still match, because their records don't have these fields.
+
 A check goes in this order: is the key trusted, does the signature match, does the chain of hashes hold, and does the same summary follow from the records? The report cannot choose another kind of signature or bring its own key.
 
 The hashes alone don't stop someone who recalculates all of them. The signature does, because that needs the private key.
@@ -40,7 +42,7 @@ The mean kinetic temperature is one temperature with the same effect as the whol
 
 - **The key is a file without a password.** Only its own user can read it. Someone who takes over that account can sign anything.
 - **The time in the report comes from the computer.** No outside party confirms it.
-- **The signature covers what the gateway received.** Messages by radio are not signed, so false records could come in there, see [the radio link](radio-link.md).
+- **The signature covers what the gateway received.** The messages by radio are encrypted and checked with a key that both boards have. Someone who takes that key from a board could send false records, see [the radio link](radio-link.md).
 - **There is no sign-in.** The program only listens on the computer itself.
 - **Nobody replaces or withdraws keys yet.** Whoever checks a report has to get the public key in a way they trust.
 - The program reads the USB port of a gateway board (`--serial`), but no real board was ever on it. The tests use a pseudo-terminal, which is a cable in software.
