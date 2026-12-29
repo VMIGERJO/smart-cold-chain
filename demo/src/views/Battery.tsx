@@ -10,9 +10,8 @@ export function Battery({ control }: { control: StationControl }): ComponentChil
       <h2 id="battery-title">Battery</h2>
       <p>
         The logger runs on three lithium AA cells. Their voltage hardly changes until they are
-        nearly empty, so the warning comes late: at 4.35 V, with an estimated two days or so
-        left. That estimate comes from a graph of the maker and has not been tested on real
-        cells.
+        nearly empty, so the warning comes late, at 4.35 V. By a rough estimate from the graph
+        of the maker there are three days left then. Real cells still have to confirm that.
       </p>
       <dl className="results">
         <div>

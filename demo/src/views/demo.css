@@ -339,6 +339,16 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+.intruder {
+  display: grid;
+  gap: 0.75rem;
+}
+.bytes mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.3em;
+}
 .bytes {
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
