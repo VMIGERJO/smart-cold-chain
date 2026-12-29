@@ -3,6 +3,7 @@
 #include "cold_chain/attention.hpp"
 #include "cold_chain/console.hpp"
 #include "cold_chain/forecast.hpp"
+#include "cold_chain/host_records.hpp"
 #include "cold_chain/lora_radio.hpp"
 #include "cold_chain/pin_one_wire.hpp"
 #include "cold_chain/sharp_display.hpp"

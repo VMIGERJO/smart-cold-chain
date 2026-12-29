@@ -11,7 +11,7 @@ from pathlib import Path
 import uvicorn
 
 from cold_chain_gateway.keys import load_or_create, verify
-from cold_chain_gateway.link import serve
+from cold_chain_gateway.link import keep_serving_port, serve
 from cold_chain_gateway.report import BadReportError, check_report, fingerprint
 from cold_chain_gateway.store import open_store
 from cold_chain_gateway.web import create_app
@@ -31,6 +31,11 @@ def receive_from(command: list[str], database: Path) -> int:
     return board.returncode
 
 
+def _receive_from_board(port: Path, database: Path) -> None:
+    with open_store(database) as store:
+        keep_serving_port(port, store)
+
+
 def _run(arguments: argparse.Namespace) -> int:
     arguments.data.mkdir(parents=True, exist_ok=True)
     database = arguments.data / "records.db"
@@ -40,6 +45,10 @@ def _run(arguments: argparse.Namespace) -> int:
     if arguments.simulate:
         threading.Thread(
             target=receive_from, args=(arguments.simulate, database), daemon=True
+        ).start()
+    if arguments.serial:
+        threading.Thread(
+            target=_receive_from_board, args=(arguments.serial, database), daemon=True
         ).start()
     screen = arguments.screen if arguments.screen.is_dir() else None
     uvicorn.run(create_app(database, key, screen), host="127.0.0.1", port=arguments.port)
@@ -71,6 +80,7 @@ def main() -> int:
     run.add_argument("--data", type=Path, default=Path("data"), help="folder for records and key")
     run.add_argument("--port", type=int, default=8790)
     run.add_argument("--screen", type=Path, default=Path("../demo/dist-dashboard"))
+    run.add_argument("--serial", type=Path, help="the USB port of the gateway board")
     run.add_argument(
         "--simulate", nargs=argparse.REMAINDER, help="program that acts as the gateway board"
     )

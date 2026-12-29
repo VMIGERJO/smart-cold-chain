@@ -1,5 +1,6 @@
 #include "cold_chain/logger_app.hpp"
 
+#include <array>
 #include <cstring>
 
 #include "cold_chain/device.hpp"
@@ -68,8 +69,8 @@ void AllowSleep() {
 #endif
 }
 
-// After hours without a gateway, sending can take most of a minute. Each message takes a second or
-// two at most, so the watchdog may start again for each. The display needs its signal meanwhile.
+// After hours without a gateway, sending can take a quarter of a minute. Each message takes a second
+// or two at most, so the watchdog may start again for each. The display needs its signal meanwhile.
 class WatchedRadio : public Radio {
 public:
     WatchedRadio(Radio& radio, SharpDisplay& display) : radio_(radio), display_(display) {}

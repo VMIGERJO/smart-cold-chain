@@ -10,6 +10,7 @@ They exchange lines of text over a USB cable. Bytes are written as hexadecimal d
 | --- | --- |
 | `trip <32 bytes>` | `at <hash of the trip> <next number> <last hash>` |
 | `record <64 bytes> <hash before it>` | `saved <hash of the record>` |
+| `time` | `time <seconds since 1970>` |
 | Anything the computer refuses | `no` |
 
 The computer checks every hash itself and answers `saved` only after SQLite has written the record to disk. The board then confirms it to the device. A record that gets no answer stays in the device and comes again.
@@ -42,5 +43,5 @@ The mean kinetic temperature is one temperature with the same effect as the whol
 - **The signature covers what the gateway received.** Messages by radio are not signed, so false records could come in there, see [the radio link](radio-link.md).
 - **There is no sign-in.** The program only listens on the computer itself.
 - **Nobody replaces or withdraws keys yet.** Whoever checks a report has to get the public key in a way they trust.
-- The part of the program that reads a real USB port isn't written yet. A simulated board takes its place.
+- The program reads the USB port of a gateway board (`--serial`), but no real board was ever on it. The tests use a pseudo-terminal, which is a cable in software.
 - EU GMP Annex 11, about computerised systems, is being revised. A draft was published in July 2025, and no final text was found in December 2026. The design doesn't refer to it.

@@ -8,7 +8,9 @@ import logging
 import re
 import sqlite3
 import time
+import tty
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
 from cold_chain_gateway.records import BadDataError, hash_trip, stored_hash
 from cold_chain_gateway.store import Store
@@ -50,3 +52,24 @@ def serve(lines: Iterable[str], send: Callable[[str], object], store: Store) -> 
             _log.warning("refused a line from the board: %s", error)
             answer = "no"
         send(f"{answer}\n")
+
+
+def serve_port(port: Path, store: Store) -> None:
+    """Answers a gateway board on a USB cable, until the cable is pulled out."""
+    # Unbuffered, because a line has to be answered before the next one comes.
+    with port.open("r+b", buffering=0) as board:
+        tty.setraw(board.fileno())  # or the terminal would echo every line back to the board
+        lines = (line.decode("ascii", errors="replace") for line in iter(board.readline, b""))
+        serve(lines, lambda answer: board.write(answer.encode()), store)
+
+
+def keep_serving_port(
+    port: Path, store: Store, wait: Callable[[float], object] = time.sleep
+) -> None:
+    """Does that again every time the board is plugged in."""
+    while True:
+        try:
+            serve_port(port, store)
+        except OSError as error:
+            _log.warning("no gateway board on %s: %s", port, error)
+        wait(2)

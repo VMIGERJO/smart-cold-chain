@@ -1,12 +1,18 @@
+import contextlib
 import hashlib
+import os
+import select
 import sqlite3
+import termios
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
-from cold_chain_gateway.link import Link, serve
+from cold_chain_gateway.link import Link, serve, serve_port
 from cold_chain_gateway.records import BadDataError
-from cold_chain_gateway.store import Store
+from cold_chain_gateway.store import Store, open_store
 from tests.build import TripBuilder, example, trip_bytes
 
 
@@ -70,6 +76,38 @@ def test_cc05_never_confirms_a_wrong_record(path: Path) -> None:
 
 def test_cc06_tells_the_time(path: Path) -> None:
     assert Link(Store(path), now=lambda: 1_900_000_000.9).answer("time") == "time 1900000000"
+
+
+def test_cc05_talks_to_a_board_on_a_cable(path: Path) -> None:
+    trip = example()
+    board, port = os.openpty()
+    name = Path(os.ttyname(port))
+
+    def answers() -> None:
+        with contextlib.suppress(OSError), open_store(path) as store:
+            serve_port(name, store)
+
+    computer = threading.Thread(target=answers, daemon=True)
+    computer.start()
+    deadline = time.monotonic() + 5
+    while termios.tcgetattr(port)[3] & termios.ICANON:  # the computer has not opened it yet
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    received = []
+    for line in lines_for(trip):
+        os.write(board, line.encode() + b"\n")
+        answer = b""
+        while not answer.endswith(b"\n"):
+            assert select.select([board], [], [], 5)[0], "no answer"
+            answer += os.read(board, 4096)
+        received.append(answer.decode())
+    os.close(port)
+    os.close(board)  # the cable is pulled out
+    computer.join(timeout=5)
+    assert not computer.is_alive()
+    assert received[0].startswith("at ")
+    assert received[1:] == [f"saved {record[-32:].hex()}\n" for record in trip.records]
+    assert Store(path).load(Store(path).trip_ids()[0]).records == trip.records
 
 
 def test_cc05_keeps_two_trips_apart(path: Path) -> None:

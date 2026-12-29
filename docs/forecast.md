@@ -34,7 +34,7 @@ The laptop tests, the demo and the board use the same version of LiteRT.
 
 A test that changed single bytes of the model made LiteRT read outside its memory, which would stop the whole device. LiteRT expects a model that is intact. `ModelPredictor` therefore compares the SHA-256 of the model with the expected one first, and refuses it if they differ. It also refuses an answer that is not a number, or that is a change of more than 30 °C.
 
-A model that never finishes would still stop the logger, after the reading was stored and sent. The watchdog of the chip has to restart it then. That comes with the firmware in M7.
+A model that never finishes would still stop the logger, after the reading was stored and sent. The watchdog of the chip restarts it then, after 30 seconds. `GuardedPredictor` leaves a note in memory that survives a restart, so the next start knows that the model was busy and leaves it off until the power has been away. The display says NO FORECAST. Without that note the logger would restart every minute.
 
 ## The straight line
 

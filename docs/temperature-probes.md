@@ -8,6 +8,10 @@ Two DS18B20 probes share one data wire: one in the load, one for the outside air
 
 Both probes measure at the same time, so one wait of 750 ms covers both.
 
+Each bit is a low pulse on the wire, and its length is the value. `PinOneWire` makes those pulses with a plain pin. During a pulse nothing else may use the processor, because 20 µs too late is a wrong bit. The simulated wire checks every pulse against the datasheet.
+
+The numbers are learned once: plug in one probe and give the command `probe load` or `probe air` over USB, see [the firmware](firmware.md).
+
 ## What is stored when something fails
 
 | Status | Meaning |
@@ -30,7 +34,6 @@ These three have a correct checksum, so each needs its own check.
 
 - The probes need their own power wire. A probe powered from the data wire cannot report that it is busy.
 - The checksum has 8 bits. It catches every change of up to three bits, but about 1 in 256 badly scrambled answers would still pass.
-- The factory numbers of the two probes have to be read once and stored in the device. That code comes with the first board.
 - The driver starts the second probe while the first is measuring. The simulator allows this, but the datasheet does not say it outright, so it has to be checked on real probes.
 
 The behaviour comes from the [DS18B20 datasheet](https://cdn.sparkfun.com/datasheets/Sensors/Temp/DS18B20.pdf). The simulated probes in `tests` follow the same commands.

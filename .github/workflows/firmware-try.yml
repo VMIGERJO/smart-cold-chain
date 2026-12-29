@@ -19,7 +19,7 @@ jobs:
           sudo apt-get install -y ninja-build libssl-dev libsdl2-2.0-0 libslirp0 libpixman-1-0
       - name: Look for ESP-IDF in the cache
         id: idf
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/esp-idf
@@ -33,13 +33,22 @@ jobs:
           "$HOME/esp-idf/install.sh" esp32s3
           python "$HOME/esp-idf/tools/idf_tools.py" install qemu-xtensa
           rm -rf "$HOME/.espressif/dist"
+      - uses: actions/cache/save@v5
+        if: steps.idf.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/esp-idf
+            ~/.espressif
+          key: esp-idf-${{ env.IDF_VERSION }}-qemu
       - name: Build the programs for the chip
         run: |
           . "$HOME/esp-idf/export.sh"
           for app in logger gateway emulator; do
-            idf.py -C "firmware/$app" build
-            idf.py -C "firmware/$app" size
+            (idf.py -C "firmware/$app" reconfigure >/dev/null; ninja -C "firmware/$app/build" -k 0 all >"$app.log" 2>&1 || echo "$app" >>failed; idf.py -C "firmware/$app" size | tail -30) &
           done
+          wait
+          grep -hE -A3 "error|undefined reference|firmware/(components|emulator/main|logger/main|gateway/main).*warning:" ./*.log | grep -v managed_components | cut -c1-400 | head -150 || true
+          test ! -e failed
           cd firmware/emulator/build
           python -m esptool --chip esp32s3 merge-bin --pad-to-size 8MB -o flash.bin @flash_args
           which qemu-system-xtensa >"$RUNNER_TEMP/qemu"

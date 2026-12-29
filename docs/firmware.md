@@ -1,0 +1,95 @@
+# Firmware
+
+Two programs for the XIAO ESP32S3 with the Wio-SX1262 radio: the logger in the cool box, and the gateway board on the computer's USB cable. No real board has run them yet. The logger runs in Espressif's emulator on GitHub.
+
+## Layers
+
+| Layer | Where | Runs on |
+| --- | --- | --- |
+| Device: alarm, storage, menu, console, forecast | `cold_chain_core` | Laptop, emulator, board, browser |
+| Drivers for probes, display, button and radio | `cold_chain_core`, `cold_chain_radio` | Laptop, emulator, board |
+| Main program: tasks, watchdog, clock, flash | `cold_chain_app`, `esp_platform` | Emulator, board |
+| Pins and SPI | `esp_platform`, `firmware/logger` | Board |
+
+The drivers don't touch the chip themselves. They ask a small interface to pull a wire low or to send some bytes, and the board, the emulator and the tests each have their own version of it.
+
+## What happens each minute
+
+1. Measure both probes.
+2. Compare the load with the limits, and set buzzer, light and display.
+3. Store the record.
+4. Send what the gateway doesn't have yet.
+5. Calculate the forecast.
+
+The most important step comes first, so a later one that fails can't stop it.
+
+A second task drives the buzzer and the light and reads the button, every 50 ms. The alarm therefore goes on while the first task waits for the radio, and a press stops the sound at once.
+
+## One button
+
+| Screen | Short press | Hold for 2 seconds |
+| --- | --- | --- |
+| Temperature | Stop the sound | Choose limits |
+| Limits | Next profile | Start a trip |
+| Readings not sent | Back | Erase them and start |
+
+The menu goes away after 30 seconds, or when an alarm starts. A device without a trip starts in the menu.
+
+## Commands over USB
+
+One line of text each, for work at a desk.
+
+| Command | What it does |
+| --- | --- |
+| `status` | Trip, records, clock and forecast |
+| `time <seconds since 1970>` | Sets the clock |
+| `probe load`, `probe air` | Remembers the number of the only probe that is plugged in. Used after a restart |
+| `trip <1, 2 or 3>`, with `erase` | Starts a trip with that profile. `erase` also loses unsent readings |
+| `point <1, 2 or 3> <°C>` | Measures a calibration point beside a reference thermometer |
+| `calibrate` | Stores the three points |
+
+## Clock
+
+The chip has no battery for its clock, so it forgets the time without power. The gateway tells it again in the answer to the first question. Until then the time counts on from the last stored record, and the record says that the clock was not set. A running clock is changed only by the command over USB.
+
+## Watchdog
+
+The watchdog is a timer in the chip that restarts it unless the program keeps resetting it. The main task has 30 seconds. After a restart the trip, its alarm and the readings are read back from flash, so at most one minute is missed.
+
+The AI model runs last and is the only part that is not our own code. If the chip restarts while the model was busy, the model stays off until the power has been away, see [the forecast](forecast.md).
+
+## Sleep
+
+The board uses light sleep: the processor stops whenever both tasks wait, and the memory stays on. Deep sleep uses less, but it clears the memory, and the airtime of the last hour and the alarm that someone silenced would have to be stored somewhere. Whether light sleep is enough for 48 hours on batteries (CC-04) has to be measured in gates 1 and 4.
+
+## Pins
+
+Taken from the documentation of the makers. Check them on the first board.
+
+| Pin | Use |
+| --- | --- |
+| GPIO2 | Probes, with a resistor of 4.7 kΩ to 3.3 V |
+| GPIO3 | Display select |
+| GPIO4 | Button, to ground |
+| GPIO5 | Light |
+| GPIO6 | Buzzer |
+| GPIO7, 8, 9 | SPI clock, data in, data out. Shared by radio and display |
+| GPIO38 to 42 | Radio: receiver on, interrupt, busy, select, reset |
+| GPIO1, GPIO44 | Kept free for the battery voltage and the lid switch |
+
+## The emulator
+
+QEMU is a program that imitates a chip and runs the same compiled code. Espressif's version has the flash, serial ports, timers, watchdog and SHA-256 of the ESP32-S3. Its pins and its general SPI bus don't work, so the simulated probes, radio chip and display are compiled into the program, below the drivers.
+
+`cold_chain_bench` on the host plays the rest: the cool box, the gateway's side of the radio, a finger on the button, and the power cable. It pulls the power by killing QEMU, and keeps the file with the flash. The Python gateway receives the records from it, and exports the signed report at the end.
+
+The emulated chip skips the time in which it only waits, so a trip of hours takes minutes.
+
+`gateway/tests/test_emulator.py` has the tests. GitHub runs them at every push.
+
+## Known limits
+
+- **Real pins, SPI, sleep and USB** were compiled, but never ran.
+- **The lid switch has no driver**, and the battery voltage is not measured, so nothing warns of a battery that is almost empty.
+- **While old records are being sent**, up to a quarter of a minute, the menu reacts late. The button still stops the sound.
+- **The display needs a changing signal every second.** During a hang it gets none for 30 seconds.

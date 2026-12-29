@@ -56,6 +56,6 @@ The low alarm at 2 °C has to come before the load is below 1 °C (CC-03). With 
 
 ## Known limits
 
-- Sound, light and display are only values in the code. Drivers come in M7, and hardware gate 4 shows whether people notice the alarm.
+- Whether people hear and see the alarm is for hardware gate 4. [The firmware](firmware.md) drives a buzzer, a light and a display, but so far only simulated ones.
 - If the "started" slot is damaged before the first record is stored, the log is erased once more. It was empty.
-- The clock is not set by the gateway yet.
+- A trip that starts before the clock is set counts its start from power-on.

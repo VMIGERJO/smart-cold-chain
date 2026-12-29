@@ -20,7 +20,9 @@ Numbers are stored lowest byte first. The tag is the first 8 bytes of the hash o
 | Question | 35 | Kind, the 26 bytes of the trip that are in use, tag of the trip |
 | Records | 21 + 14 per record | Kind, device ID, number the gateway needs, tag of the last record, then 1 to 10 records |
 | Records after a gap | 57 + 14 per record | The same, with the number of the first record and the full hash before it |
-| Answer | 21 | Kind, device ID, number of the next record needed, tag of the record before it |
+| Answer | 25 | Kind, device ID, number of the next record needed, tag of the record before it, the time |
+
+The time is only in the answer to a question. A device uses it when nobody set its clock since it got power, and ignores it otherwise.
 
 A record of 64 bytes travels as 14: time, two temperatures, two calibration numbers, one status byte and the alarm. The gateway knows the rest or can calculate it.
 
@@ -37,8 +39,16 @@ The settings are designed with reference to ETSI EN 300 220-2 V3.3.1 (March 2025
 | One record | 0.25 s |
 | Ten records in one message | 0.82 s |
 | Question | 0.25 s |
-| Answer | 0.19 s |
-| A normal hour, 60 records | 14.8 s for the device, 11.1 s for the gateway |
+| Answer | 0.21 s |
+| A normal hour, 60 records | 14.8 s for the device, 12.3 s for the gateway |
+
+## The real radio
+
+`LoraRadio` drives the SX1262 chip through RadioLib 8.0.0. The tests run that same library against a simulated chip that understands its SPI commands, and read the frequency, power and other settings back from it.
+
+The chip sends with 13 dBm. The antenna is sold as 2 dBi, and e.r.p. compares with a dipole of 2.15 dBi, so 12.85 dBm or 19 mW leaves the antenna on paper. A second calculation of the airtime, by RadioLib, gives the same figures as ours for every message length.
+
+After listening, the chip goes to sleep and keeps its settings. If a command fails, the next message starts the chip from the beginning.
 
 ## Choices
 
@@ -48,9 +58,9 @@ The settings are designed with reference to ETSI EN 300 220-2 V3.3.1 (March 2025
 
 ## Known limits
 
-- **Messages are neither encrypted nor signed.** Anyone near can read them, and someone who builds their own radio could send false records or answers. The records in the device stay as they are.
+- **Messages are neither encrypted nor signed.** Anyone near can read them, and someone who builds their own radio could send false records or answers, or set the clock of a device that just got its batteries. The records in the device stay as they are.
 - **One gateway can answer two devices** that each send every minute, because of its own duty cycle. More devices need answers in a band with a higher limit, or a longer time between messages.
 - **Two devices that send at the same moment** disturb each other, and will do so again a minute later. There is no random delay yet.
 - **If the last record in the log is damaged after it was sent,** the gateway has a record that the device doesn't. The device notices, reports `kDisagrees` and sends nothing more until the next trip.
 - Records of layout version 1 cannot be sent. No board has ever stored one.
-- The driver for the real radio isn't written yet. It must also keep the power at or below 25 mW e.r.p., antenna included, and keep the saved airtime through deep sleep.
+- The driver has only met a simulated radio chip. The power that really leaves the antenna is not measured, and neither is the range (hardware gate 3).
