@@ -38,6 +38,17 @@ const TAG_SIZE = 16;
 const DEVICE = 0;
 const GATEWAY = 1;
 type Side = typeof DEVICE | typeof GATEWAY;
+/** Those of aes_gcm in device.cpp: first a 1 to open or a 0 to seal, then addresses and sizes. */
+type AesArguments = [
+  open: number,
+  key: number,
+  nonce: number,
+  extra: number,
+  extraSize: number,
+  input: number,
+  size: number,
+  out: number,
+];
 /** Starts the C++ global objects. The compiler picks this name. */
 export const INITIALIZE = "_initialize";
 
@@ -251,11 +262,8 @@ export class Hardware {
         return 1;
       },
       battery_millivolts: () => this.batteryMillivolts,
-      /** The arguments in the order of aes_gcm in device.cpp. */
-      aes_gcm: (...numbers: number[]) => {
-        const [open = 0, key = 0, nonce = 0, extra = 0, extraSize = 0, input = 0, size = 0] =
-          numbers;
-        const out = numbers[7] ?? 0;
+      aes_gcm: (...numbers: AesArguments) => {
+        const [open, key, nonce, extra, extraSize, input, size, out] = numbers;
         const cipher = gcm(
           inDevice(key, KEY_SIZE).slice(),
           inDevice(nonce, NONCE_SIZE).slice(),
