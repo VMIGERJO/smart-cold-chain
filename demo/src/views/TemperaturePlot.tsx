@@ -14,6 +14,8 @@ export interface Temperatures {
   minutes: number[];
   load: (number | null)[];
   air: (number | null)[];
+  /** What the AI model expects. */
+  forecast?: (number | null)[];
   /** In °C. */
   low: number;
   high: number;
@@ -106,6 +108,13 @@ function options(
         dash: [7, 5],
         points: { show: false },
       },
+      {
+        stroke: (plot) => colour(plot, "--data"),
+        width: 2.5,
+        dash: [2, 4],
+        spanGaps: true,
+        points: { show: false },
+      },
     ],
     hooks: {
       drawAxes: [(plot) => drawMarks(plot, shown.current)],
@@ -134,7 +143,7 @@ export function TemperaturePlot({
     if (!element) return;
     const chart = new uPlot(
       options(latest, (index) => hover.current(index)),
-      [[], [], []],
+      [[], [], [], []],
       element,
     );
     plot.current = chart;
@@ -157,7 +166,8 @@ export function TemperaturePlot({
 
   useEffect(() => {
     latest.current = temperatures;
-    plot.current?.setData([temperatures.minutes, temperatures.load, temperatures.air]);
+    const { minutes, load, air, forecast } = temperatures;
+    plot.current?.setData([minutes, load, air, forecast ?? minutes.map(() => null)]);
   }, [temperatures]);
 
   return <div ref={box} />;

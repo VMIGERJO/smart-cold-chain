@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { minuteOf, type Snapshot } from "../sim/station.ts";
-import { Alarm, type StoredRecord } from "../sim/types.ts";
+import { Alarm, FORECAST_MINUTES, type StoredRecord } from "../sim/types.ts";
 import { airText, clock, loadText } from "./format.ts";
 import { type Period, TemperaturePlot, type Temperatures } from "./TemperaturePlot.tsx";
 
@@ -23,7 +23,8 @@ function alarmPeriods({ trip, records }: Snapshot): Period[] {
 /** One value for each minute. Minutes without a good reading stay empty, so the line breaks. */
 function toTemperatures(state: Snapshot): Temperatures {
   const { trip } = state;
-  const minutes = Array.from({ length: state.minute + 1 }, (_, minute) => minute);
+  const ahead = state.forecast ? (FORECAST_MINUTES.at(-1) ?? 0) : 0;
+  const minutes = Array.from({ length: state.minute + ahead + 1 }, (_, minute) => minute);
   const load: (number | null)[] = minutes.map(() => null);
   const air: (number | null)[] = minutes.map(() => null);
   for (const record of state.records) {
@@ -31,10 +32,18 @@ function toTemperatures(state: Snapshot): Temperatures {
     if (record.loadStatus === 0) load[minute] = record.load / 100;
     if (record.airStatus === 0) air[minute] = record.air / 100;
   }
+  const forecast: (number | null)[] = minutes.map(() => null);
+  if (state.forecast) {
+    forecast[state.minute] = load[state.minute] ?? null;
+    for (const [index, celsius] of state.forecast.entries()) {
+      forecast[state.minute + (FORECAST_MINUTES[index] ?? 0)] = celsius / 100;
+    }
+  }
   return {
     minutes,
     load,
     air,
+    forecast,
     low: trip.low / 100,
     high: trip.high / 100,
     silences: state.outages.map(({ from, to }) => ({ from, to: to ?? state.minute })),
@@ -56,6 +65,7 @@ export function Chart({ state }: { state: Snapshot }): ComponentChildren {
       <ul className="legend">
         <li className="load">Load: {record ? loadText(record) : "no reading"}</li>
         <li className="air">Outside air: {record ? airText(record) : "no reading"}</li>
+        {state.forecast && <li className="forecast">Forecast</li>}
         <li className="limit">Limits</li>
         {temperatures.alarms.length > 0 && <li className="alarm">Alarm</li>}
         {state.outages.length > 0 && <li className="off">Power off</li>}

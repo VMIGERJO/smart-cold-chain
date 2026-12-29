@@ -2,7 +2,7 @@ import { Banner } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import type { Restart, Snapshot } from "../sim/station.ts";
 import { count, loadText } from "./format.ts";
-import { Alarm } from "../sim/types.ts";
+import { Alarm, FORECAST_MINUTES, type StoredRecord, Warning } from "../sim/types.ts";
 import type { StationControl } from "./use-station.ts";
 
 function unfinished({ keptUnfinished, skippedHalf }: Restart): string {
@@ -12,7 +12,37 @@ function unfinished({ keptUnfinished, skippedHalf }: Restart): string {
   return "";
 }
 
-function message(state: Snapshot): { title: string; text: string; attention: boolean } {
+interface Message {
+  title: string;
+  text: string;
+  attention: boolean;
+}
+
+function warningMessage(state: Snapshot): Message {
+  const { low, high } = state.trip;
+  const index = state.forecast?.findIndex((celsius) => celsius < low || celsius > high) ?? -1;
+  const minutes = FORECAST_MINUTES[index];
+  const cold = state.warning === Warning.coldSoon;
+  return {
+    title: `Warning: ${state.signals?.text}`,
+    text: `The AI model expects the load to go ${cold ? "below" : "above"} ${(cold ? low : high) / 100} °C ${minutes ? `within ${minutes} minutes` : "soon"}. The alarm sounds only when that happens.`,
+    attention: true,
+  };
+}
+
+function alarmMessage(state: Snapshot, last: StoredRecord): Message {
+  const { low, high } = state.trip;
+  return {
+    title: `ALARM: ${state.signals?.text}`,
+    text:
+      last.alarm === Alarm.noReading
+        ? "The load probe has stopped answering, so the temperature of the load is unknown."
+        : `The load is at ${loadText(last)}, and has to stay between ${low / 100} and ${high / 100} °C. The alarm ends when it is 0.2 °C inside the limits again.`,
+    attention: true,
+  };
+}
+
+function message(state: Snapshot): Message {
   const { lastRestart, lostEver, records } = state;
   if (lostEver > 0) {
     return {
@@ -29,17 +59,8 @@ function message(state: Snapshot): { title: string; text: string; attention: boo
     };
   }
   const last = records.at(-1);
-  if (last && last.alarm !== Alarm.none) {
-    const { low, high } = state.trip;
-    return {
-      title: `ALARM: ${state.signals?.text}`,
-      text:
-        last.alarm === Alarm.noReading
-          ? "The load probe has stopped answering, so the temperature of the load is unknown."
-          : `The load is at ${loadText(last)}, and has to stay between ${low / 100} and ${high / 100} °C. The alarm ends when it is 0.2 °C inside the limits again.`,
-      attention: true,
-    };
-  }
+  if (last && last.alarm !== Alarm.none) return alarmMessage(state, last);
+  if (state.warning !== Warning.none) return warningMessage(state);
   if (state.full) {
     return {
       title: "The memory is full",

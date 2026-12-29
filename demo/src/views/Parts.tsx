@@ -39,7 +39,7 @@ const parts: { name: string; text: string; kind: Kind }[] = [
     text: "1,000 trips with other loads, packs and lid openings",
     kind: "stand-in",
   },
-  { name: "Prediction", text: "A small AI model that sees a limit coming", kind: "planned" },
+  { name: "Forecast", text: "A small AI model that sees a limit coming", kind: "real" },
   {
     name: "Chip emulator",
     text: "Runs the complete firmware as the chip would",

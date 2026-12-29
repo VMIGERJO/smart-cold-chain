@@ -10,6 +10,7 @@ import {
   type StoredRecord,
   type Trip,
   type TripBytes,
+  Warning,
 } from "./types.ts";
 
 /** 16 sectors hold 1,024 records. The planned board has 64 times more. */
@@ -37,6 +38,11 @@ export interface Snapshot {
   startRefused: boolean;
   /** Undefined without power. */
   signals: Signals | undefined;
+  /** What the AI model expects at each of FORECAST_MINUTES, in hundredths of a degree. */
+  forecast: readonly number[] | undefined;
+  warning: Warning;
+  /** The model misses a byte, so the device refuses it. */
+  modelDamaged: boolean;
   /** Since the start of the trip. */
   minute: number;
   powered: boolean;
@@ -108,6 +114,7 @@ export class Station {
       calibrationFailed: false,
       outOfReach: false,
       airtime: 0,
+      modelDamaged: false,
     };
   }
 
@@ -132,12 +139,15 @@ export class Station {
     | "calibrationFailed"
     | "outOfReach"
     | "airtime"
+    | "modelDamaged"
   > {
     if (!device.trip) throw new Error("The device has no trip");
     return {
       trip: device.trip,
       startRefused: false,
       signals: device.signals,
+      forecast: undefined,
+      warning: Warning.none,
       minute: 0,
       powered: true,
       full: false,
@@ -183,7 +193,10 @@ export class Station {
     if (!this.#device) return;
     if (!this.#state.full) this.#record(this.#device);
     // Still the same device, unless the power just failed.
-    if (this.#device) this.#send(this.#device);
+    if (this.#device) {
+      this.#send(this.#device);
+      this.#lookAhead(this.#device);
+    }
   }
 
   #record(device: Device): void {
@@ -221,12 +234,24 @@ export class Station {
     };
   }
 
+  /** The last thing in every minute, so that nothing else waits for the AI model. */
+  #lookAhead(device: Device): void {
+    this.#state = {
+      ...this.#state,
+      forecast: device.lookAhead(),
+      warning: device.warning,
+      signals: device.signals,
+    };
+  }
+
   #powerOff(): void {
     this.#device = undefined;
     this.#state = {
       ...this.#state,
       powered: false,
       signals: undefined,
+      forecast: undefined,
+      warning: Warning.none,
       outages: [...this.#state.outages, { from: this.#state.minute, to: undefined }],
     };
   }
@@ -294,6 +319,7 @@ export class Station {
     this.#hardware.restorePower();
     const device = new Device(this.#modules, this.#hardware);
     this.#device = device;
+    if (this.#state.modelDamaged) device.loadModel(true);
     const records = device.readAll();
     const check = checkRestart(this.#confirmed, records, this.#unfinished);
     if (check.keptUnfinished && this.#unfinished) this.#confirmed.push(this.#unfinished);
@@ -321,6 +347,10 @@ export class Station {
     };
   }
 
+  setModelDamaged(modelDamaged: boolean): void {
+    this.#device?.loadModel(modelDamaged);
+    this.#state = { ...this.#state, modelDamaged };
+  }
   setLidOpen(lidOpen: boolean): void {
     this.#state = { ...this.#state, lidOpen };
   }

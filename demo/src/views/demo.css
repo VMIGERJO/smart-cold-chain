@@ -17,6 +17,7 @@
 .parts,
 .trip,
 .alarm-panel,
+.forecast-panel,
 .report,
 .trip-view,
 .practice {
@@ -134,6 +135,11 @@
 .legend .air::before {
   border-top: 3px dashed var(--second);
 }
+.legend .forecast::before {
+  width: 1.75rem;
+  height: 0;
+  border-top: 3px dotted var(--data);
+}
 .legend .limit::before {
   width: 1.75rem;
   height: 0;
@@ -196,7 +202,7 @@
 .calibration dl {
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
-:is(.readings, .calibration, .trip-view) table {
+:is(.readings, .calibration, .trip-view, .forecast-panel) table {
   width: 100%;
   font-variant-numeric: tabular-nums;
 }

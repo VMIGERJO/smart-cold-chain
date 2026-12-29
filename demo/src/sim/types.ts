@@ -16,6 +16,13 @@ export type SendStatus = (typeof SendStatus)[keyof typeof SendStatus];
 export const Alarm = { none: 0, tooCold: 1, tooWarm: 2, noReading: 3 } as const;
 export type Alarm = (typeof Alarm)[keyof typeof Alarm];
 
+/** The same numbers as Warning in forecast.hpp. */
+export const Warning = { none: 0, coldSoon: 1, warmSoon: 2 } as const;
+export type Warning = (typeof Warning)[keyof typeof Warning];
+
+/** The same moments as kForecastMinutes in forecast.hpp. */
+export const FORECAST_MINUTES = [15, 30, 45, 60] as const;
+
 /** The same numbers as Profile in alarm.hpp. */
 export const Profile = { cold: 1, redCells: 2, platelets: 3 } as const;
 export type Profile = (typeof Profile)[keyof typeof Profile];

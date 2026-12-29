@@ -1,17 +1,19 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { Packing } from "./box.ts";
-import type {
-  Alarm,
-  Calibration,
-  CalibrationPoint,
-  Profile,
-  Reading,
-  SendStatus,
-  SensorStatus,
-  Signals,
-  StoredRecord,
-  Trip,
-  TripBytes,
+import {
+  type Alarm,
+  type Calibration,
+  type CalibrationPoint,
+  FORECAST_MINUTES,
+  type Profile,
+  type Reading,
+  type SendStatus,
+  type SensorStatus,
+  type Signals,
+  type StoredRecord,
+  type Trip,
+  type TripBytes,
+  type Warning,
 } from "./types.ts";
 
 /** Thrown through the device code when the power fails. The device instance is then finished. */
@@ -81,6 +83,10 @@ interface DeviceExports {
   measure: (seconds: number) => void;
   store: () => number;
   send: () => number;
+  look_ahead: () => number;
+  forecast: (index: number) => number;
+  warning: () => number;
+  load_model: (damaged: number) => void;
   read_all: () => number;
   record_count: () => number;
   torn_count: () => number;
@@ -416,6 +422,22 @@ export class Device {
   /** Sends what the gateway does not have yet, as far as the airtime allows. */
   send(): SendStatus {
     return this.#exports.send() as SendStatus;
+  }
+
+  /** The load temperature that the AI model expects at each of FORECAST_MINUTES, in hundredths. */
+  lookAhead(): number[] | undefined {
+    if (!this.#exports.look_ahead()) return undefined;
+    return FORECAST_MINUTES.map((_minutes, index) => this.#exports.forecast(index));
+  }
+
+  /** A limit that is coming. */
+  get warning(): Warning {
+    return this.#exports.warning() as Warning;
+  }
+
+  /** Loads the AI model again. A damaged one misses its last byte. */
+  loadModel(damaged: boolean): void {
+    this.#exports.load_model(Number(damaged));
   }
 
   /** Every intact record in flash, oldest first. */

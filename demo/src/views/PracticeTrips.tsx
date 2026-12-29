@@ -82,11 +82,10 @@ export function PracticeTrips({ modules }: { modules: Modules }): ComponentChild
         <div>
           <h2 id="practice-title">Simulated practice trips</h2>
           <p>
-            The planned AI model has to learn from many trips. A heat model makes them: it
-            calculates how warmth gets through the walls and an open lid, and how the ice packs
-            and the load take it up. These trips are not measurements. A model that trains on
-            them may only learn this calculation, so its forecast still has to be checked on
-            trips with a real box.
+            The AI model learned from trips like these. A heat model makes them: it calculates
+            how warmth gets through the walls and an open lid, and how the ice packs and the
+            load take it up. These trips are not measurements. The model may have learned only
+            this calculation, so its forecast still has to be checked on trips with a real box.
           </p>
         </div>
         <button

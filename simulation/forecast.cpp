@@ -2,7 +2,9 @@
 //   samples: writes what the AI model sees, and what it should answer, for model/train.py
 //   choose: tries settings on the validation trips
 //   compare: the straight line against the AI model, on the validation trips. With --final on the
-//   test trips, which must not influence any choice
+//   test trips, which must not influence any choice.
+//   With --fresh on 600 trips of another seed, for a more certain figure: the set is called train
+//   there, but no model has seen them
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -32,12 +34,12 @@ struct TripData {
     std::vector<PracticeReading> readings;
 };
 
-std::vector<TripData> Trips(PracticeSet set) {
+std::vector<TripData> Trips(PracticeSet set, std::uint32_t seed = kSeed) {
     std::vector<TripData> trips;
     for (std::uint32_t number = 1; number <= kTrips; ++number) {
         if (SetOf(number) == set) {
-            PracticePlan plan = MakePlan(kSeed, number);
-            std::vector<PracticeReading> readings = RunTrip(plan, kSeed);
+            PracticePlan plan = MakePlan(seed, number);
+            std::vector<PracticeReading> readings = RunTrip(plan, seed);
             trips.push_back({std::move(plan), std::move(readings)});
         }
     }
@@ -154,12 +156,12 @@ void Choose() {
     try_margins("model", model);
 }
 
-void Compare(const std::vector<PracticeSet>& sets) {
+void Compare(const std::vector<PracticeSet>& sets, std::uint32_t seed = kSeed) {
     std::cout << "SIMULATED trips from a heat model, not measured on a real cool box.\n";
     TrendPredictor trend;
     ModelPredictor model(HostSha256);
     for (const PracticeSet set : sets) {
-        const std::vector<TripData> trips = Trips(set);
+        const std::vector<TripData> trips = Trips(set, seed);
         for (Predictor* const method : {static_cast<Predictor*>(&trend), static_cast<Predictor*>(&model)}) {
             const auto forecasts = ForecastAll(trips, *method);
             std::printf("%-11s %-5s ", NameOf(set), method == &trend ? "line" : "model");
@@ -189,8 +191,10 @@ int main(int count, char** values) {
             Compare({PracticeSet::kValidation});
         } else if (arguments == std::vector<std::string>{"compare", "--final"}) {
             Compare({PracticeSet::kTest, PracticeSet::kOtherBoxes});
+        } else if (arguments == std::vector<std::string>{"compare", "--fresh"}) {
+            Compare({PracticeSet::kTrain}, kSeed + 1);
         } else {
-            std::cerr << "cold_chain_forecast samples FOLDER | choose | compare [--final]\n";
+            std::cerr << "cold_chain_forecast samples FOLDER | choose | compare [--final | --fresh]\n";
             return 2;
         }
         return 0;

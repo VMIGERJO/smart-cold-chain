@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 924">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 990">
 <!-- The drawing of jordivanmigerode.be, from content/portfolio in that repository. The page fills in the data-live texts. -->
 <!-- The same drawing for narrow screens. Keep both the same in content. -->
 <g transform="translate(-16 6.5) scale(0.75)">
@@ -62,6 +62,15 @@
 <text x="334" y="257" text-anchor="end">Logger</text>
 <text class="small" x="334" y="276" text-anchor="end">keeps every reading</text>
 </g>
+<g data-part="early-warning">
+<path class="lead" d="M322 284v14"/>
+<path class="line graph" d="M250 344l18-4 16-8"/>
+<path class="line forecast" d="M284 332l18-13 18-14"/>
+<circle class="probe" cx="322" cy="304" r="6"/>
+<text x="236" y="322" text-anchor="end">Early warning</text>
+<text class="small" data-live="warning" x="236" y="341" text-anchor="end">looks an hour ahead</text>
+</g>
+<g transform="translate(0 66)">
 <g data-part="radio-link">
 <path class="line wave" d="M276 290a26 26 0 0 0 28 0M264 303a44 44 0 0 0 52 0M252 316a62 62 0 0 0 76 0"/>
 <path class="line" d="M290 336v22"/>
@@ -86,14 +95,6 @@
 <text x="170" y="740" text-anchor="middle">Dashboard</text>
 <text class="small" x="170" y="759" text-anchor="middle">every trip on a laptop</text>
 </g>
-<g data-part="early-warning" class="is-planned">
-<path class="line forecast" d="M208 608l24-13 26-22"/>
-<circle class="probe" cx="260" cy="571" r="6"/>
-<path class="lead" d="M260 528v34"/>
-<path class="lead" d="M200 528h60"/>
-<text x="196" y="514" text-anchor="end">Early warning</text>
-<text class="small" x="196" y="533" text-anchor="end">AI sees a limit coming</text>
-</g>
 <g data-part="alarms">
 <path class="line" d="M80 716v52"/>
 <path class="solid" d="M80 782l-6-13h12z"/>
@@ -113,5 +114,6 @@
 <path class="line thin" d="M306 786v22h22M264 822h50M264 836h50M264 850h30"/>
 <path class="line graph" d="M266 874q8-14 12-3t10-2 10 0h14"/>
 <text x="334" y="914" text-anchor="end">Signed report</text>
+</g>
 </g>
 </svg>

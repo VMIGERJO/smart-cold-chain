@@ -3,6 +3,8 @@
 // The page starts one WebAssembly instance for each time the power comes on, and throws it away
 // when the power fails. Everything in memory is then gone, as on a real board; only the flash,
 // which lives outside this module, is left.
+#include <optional>
+
 #include "cold_chain/logger.hpp"
 #include "cold_chain/model_predictor.hpp"
 
@@ -122,8 +124,8 @@ struct Device {
     TripKeeper trips{trip_slots, log, PageSha256};
     RecordSender sender{log, radio, radio, LoraSettings{}};
     CalibrationStore store{calibrations, PageSha256};
-    ModelPredictor predictor{PageSha256};
-    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, predictor}};
+    std::optional<ModelPredictor> predictor{std::in_place, PageSha256};
+    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, *predictor}};
     Calibration new_calibration;
 };
 
@@ -199,6 +201,12 @@ TO_PAGE(look_ahead) int look_ahead() {
 }
 // The expected load temperature, 15, 30, 45 or 60 minutes from now for index 0 to 3.
 TO_PAGE(forecast) int forecast(std::uint32_t index) { return device.logger.LastForecast()->at(index); }
+// Loads the AI model again, with or without its last byte.
+TO_PAGE(load_model) void load_model(int damaged) {
+    ModelBytes bytes = kForecastModel;
+    bytes.size -= damaged ? 1 : 0;
+    device.predictor.emplace(PageSha256, bytes);
+}
 TO_PAGE(warning) int warning() { return static_cast<int>(device.logger.CurrentWarning()); }
 
 // What the device does to get attention. The text is on its display.

@@ -16,7 +16,8 @@ export function AlarmPanel({ control }: { control: StationControl }): ComponentC
       <p>
         The logger compares every reading with the limits of this trip, {trip.low / 100} and{" "}
         {trip.high / 100} °C. The first one outside them sets off the alarm, and so do three
-        failed readings in a row. To see it sooner, open the lid.
+        failed readings in a row. To see it sooner, open the lid. The display can also show a
+        warning beforehand, which comes from the forecast.
       </p>
       <dl className="results">
         {facts.map(([name, value]) => (

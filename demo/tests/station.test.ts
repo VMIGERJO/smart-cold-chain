@@ -3,7 +3,7 @@ import { Packs } from "../src/sim/box.ts";
 import { checkRestart, countWrong } from "../src/sim/check.ts";
 import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
-import { Alarm, Profile, type Reading, SendStatus } from "../src/sim/types.ts";
+import { Alarm, Profile, type Reading, SendStatus, Warning } from "../src/sim/types.ts";
 import { alarmState } from "../src/views/format.ts";
 import { modules, seeded } from "./modules.ts";
 
@@ -294,6 +294,55 @@ describe("trips and alarms", () => {
     expect(alarmState(station.snapshot.signals)).toBe("silenced");
     station.cutPower();
     expect(alarmState(station.snapshot.signals)).toBe("off");
+  });
+
+  it("CC-07 warns before the alarm, and says so on the display", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 60);
+    expect(station.snapshot.forecast).toHaveLength(4);
+    expect(station.snapshot.warning).toBe(Warning.none);
+    station.setLidOpen(true);
+    while (station.snapshot.warning === Warning.none) station.step();
+    expect(station.snapshot.warning).toBe(Warning.warmSoon);
+    expect(station.snapshot.signals).toEqual({ sound: false, light: false, text: "WARM SOON" });
+    minutesUntilAlarm(station);
+    expect(station.snapshot.warning).toBe(Warning.none);
+  });
+
+  it("CC-07 has a forecast again right after a power cut", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 60);
+    station.cutPower();
+    expect(station.snapshot.forecast).toBeUndefined();
+    station.switchOn();
+    run(station, 1);
+    expect(station.snapshot.forecast).toHaveLength(4);
+  });
+
+  it("CC-08 gives the same alarm with a damaged model", () => {
+    const [good, damaged] = [false, true].map((modelDamaged) => {
+      const station = new Station(modules, seeded(1));
+      station.setModelDamaged(modelDamaged);
+      run(station, 10);
+      expect(station.snapshot.forecast === undefined).toBe(modelDamaged);
+      station.setLidOpen(true);
+      return { minutes: minutesUntilAlarm(station), signals: station.snapshot.signals };
+    });
+    expect(damaged).toEqual(good);
+    expect(damaged?.signals).toEqual({ sound: true, light: true, text: "TOO WARM" });
+  });
+
+  it("CC-08 keeps refusing the damaged model after a restart, until it is repaired", () => {
+    const station = new Station(modules, seeded(1));
+    station.setModelDamaged(true);
+    run(station, 10);
+    station.cutPower();
+    station.switchOn();
+    run(station, 1);
+    expect(station.snapshot.forecast).toBeUndefined();
+    station.setModelDamaged(false);
+    run(station, 1);
+    expect(station.snapshot.forecast).toHaveLength(4);
   });
 
   it("CC-08 still gives an alarm out of reach, and after a power cut", () => {

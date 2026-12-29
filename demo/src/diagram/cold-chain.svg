@@ -55,6 +55,14 @@
 <text x="354" y="322" text-anchor="start">Logger</text>
 <text class="small" x="354" y="341" text-anchor="start">keeps every reading</text>
 </g>
+<g data-part="early-warning">
+<path class="lead" d="M462 228h20"/>
+<path class="line graph" d="M488 236l18-4 16-8"/>
+<path class="line forecast" d="M522 224l18-13 18-20"/>
+<circle class="probe" cx="558" cy="191" r="6"/>
+<text x="530" y="264" text-anchor="middle">Early warning</text>
+<text class="small" data-live="warning" x="530" y="283" text-anchor="middle">looks an hour ahead</text>
+</g>
 <g data-part="radio-link">
 <path class="line wave" d="M462 78a26 26 0 0 1 0 28M478 66a44 44 0 0 1 0 52M494 54a62 62 0 0 1 0 76"/>
 <path class="line" d="M524 100q92 10 124 82"/>
@@ -78,13 +86,6 @@
 <path class="line graph" d="M764 212l22-8 20 6 24-14 22 5 24-9 22-4"/>
 <text x="860" y="322" text-anchor="middle">Dashboard</text>
 <text class="small" x="860" y="341" text-anchor="middle">every trip on a laptop</text>
-</g>
-<g data-part="early-warning" class="is-planned">
-<path class="line forecast" d="M898 188l24-13 26-22"/>
-<circle class="probe" cx="950" cy="151" r="6"/>
-<path class="lead" d="M950 84v58"/>
-<text x="950" y="54" text-anchor="middle">Early warning</text>
-<text class="small" x="950" y="73" text-anchor="middle">AI sees a limit coming</text>
 </g>
 <g data-part="alarms">
 <path class="line" d="M984 140h28"/>

@@ -7,6 +7,7 @@ import { Calibration } from "./Calibration.tsx";
 import { Chart } from "./Chart.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { Controls } from "./Controls.tsx";
+import { Forecast } from "./Forecast.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";
 import { Memory } from "./Memory.tsx";
 import { Parts } from "./Parts.tsx";
@@ -35,6 +36,7 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
         <Controls control={control} />
         <Chart state={state} />
       </div>
+      <Forecast control={control} />
       <div className="halves">
         <AlarmPanel control={control} />
         <Trip key={state.trip.number} control={control} />
