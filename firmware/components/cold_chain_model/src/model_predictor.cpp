@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "tensorflow/lite/schema/schema_generated.h"
+#include "tensorflow/lite/micro/schema/schema_generated.h"
 
 namespace cold_chain {
 namespace {
@@ -18,12 +18,14 @@ bool IsRow(const TfLiteTensor* tensor, std::size_t values) {
 
 }  // namespace
 
-ModelPredictor::ModelPredictor(const ModelBytes& model) : ready_(Load(model)) {}
+ModelPredictor::ModelPredictor(Sha256 sha256, const ModelBytes& model)
+    : ready_(Load(sha256, model)) {}
 
-bool ModelPredictor::Load(const ModelBytes& model) {
-    // Damaged bytes would send the interpreter to wrong places in memory, so check them first.
-    flatbuffers::Verifier verifier(model.data, model.size);
-    if (model.data == nullptr || !tflite::VerifyModelBuffer(verifier)) {
+bool ModelPredictor::Load(Sha256 sha256, const ModelBytes& model) {
+    // Damaged bytes can send the interpreter to wrong places in memory, and stop the whole device.
+    Digest digest{};
+    if (model.data == nullptr || !sha256(model.data, model.size, digest) ||
+        digest != model.sha256) {
         return false;
     }
     const tflite::Model* graph = tflite::GetModel(model.data);

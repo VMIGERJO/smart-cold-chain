@@ -26,6 +26,19 @@ public:
     int saved = 0;
 };
 
+// Answers what a test asks for, also things that a working model never says.
+class FakePredictor : public Predictor {
+public:
+    bool Predict(const History& history, Forecast& out) override {
+        seen = history;
+        out.fill(celsius);
+        return works;
+    }
+    std::int16_t celsius = 500;
+    bool works = true;
+    History seen;
+};
+
 class LoggerTest : public ::testing::Test {
 protected:
     // Everything that is gone when the power fails.
@@ -37,7 +50,8 @@ protected:
               trips(test.trip_flash, log, HostSha256),
               sender(log, test.device_radio, test.waves, LoraSettings{}),
               store(test.calibration_flash, HostSha256),
-              logger({load, air, kLoadProbe, test.probes, log, trips, sender, store}) {}
+              logger({load, air, kLoadProbe, test.probes, log, trips, sender, store,
+                      test.predictor}) {}
         Ds18b20 load;
         Ds18b20 air;
         RecordLog log;
@@ -68,6 +82,7 @@ protected:
         device->logger.Measure(1'800'000'000U + 60 * ++minute, true);
         const LogStatus status = device->logger.Store();
         sending = device->logger.Send();
+        device->logger.LookAhead();
         return status;
     }
     Alarm CurrentAlarm() { return device->logger.Alarms().Current(); }
@@ -89,6 +104,7 @@ protected:
     SimulatedRadio device_radio{waves, SimulatedAir::kDevice};
     SimulatedRadio gateway_radio{waves, SimulatedAir::kGateway};
     Memory memory;
+    FakePredictor predictor;
     RecordReceiver receiver{gateway_radio, waves, memory, HostSha256, LoraSettings{},
                             MakeTrip().device_id};
     std::unique_ptr<Running> device;
@@ -205,6 +221,86 @@ TEST_F(LoggerTest, RefusesAnUnknownProfileAndContinues) {
     EXPECT_EQ(device->logger.StartTrip(MakeTrip(static_cast<Profile>(9))), StartStatus::kFailed);
     EXPECT_EQ(Minute(5), LogStatus::kOk);
     EXPECT_EQ(StoredAlarms().size(), 3U);
+}
+
+TEST_F(LoggerTest, CC07_WarnsBeforeTheAlarm) {
+    Start();
+    predictor.celsius = 900;
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_EQ(device->logger.CurrentWarning(), Warning::kNone);
+        Minute(7);
+    }
+    EXPECT_EQ(device->logger.CurrentWarning(), Warning::kWarmSoon);
+    EXPECT_STREQ(device->logger.Output().text, "WARM SOON");
+    EXPECT_FALSE(device->logger.Output().sound);
+    EXPECT_FALSE(device->logger.Output().light);
+    Minute(8.5);
+    EXPECT_EQ(device->logger.CurrentWarning(), Warning::kNone);
+    EXPECT_STREQ(device->logger.Output().text, "TOO WARM");
+    EXPECT_TRUE(device->logger.Output().sound);
+}
+
+// Every way in which a model can fail without stopping the processor.
+TEST_F(LoggerTest, CC08_TheAlarmIsTheSameWhateverTheModelSays) {
+    const std::vector<double> celsius{5, 7.9, 8.1, 7.9, 7.7, 1.9, 2.1, 2.3, 5};
+    std::vector<std::vector<Alarm>> outcomes;
+    for (const std::int16_t answer : {std::int16_t{500}, std::int16_t{INT16_MIN},
+                                      std::int16_t{INT16_MAX}}) {
+        for (const bool works : {true, false}) {
+            predictor.celsius = answer;
+            predictor.works = works;
+            ASSERT_EQ(device->logger.StartTrip(MakeTrip(), true), StartStatus::kOk);
+            for (const double value : celsius) {
+                ASSERT_EQ(Minute(value), LogStatus::kOk);
+                EXPECT_EQ(device->logger.Output().sound, CurrentAlarm() != Alarm::kNone);
+            }
+            outcomes.push_back(StoredAlarms());
+        }
+    }
+    EXPECT_EQ(outcomes.front(),
+              (std::vector<Alarm>{Alarm::kNone, Alarm::kNone, Alarm::kTooWarm, Alarm::kTooWarm,
+                                  Alarm::kNone, Alarm::kTooCold, Alarm::kTooCold, Alarm::kNone,
+                                  Alarm::kNone}));
+    for (const auto& outcome : outcomes) {
+        EXPECT_EQ(outcome, outcomes.front());
+    }
+}
+
+TEST_F(LoggerTest, CC08_HasNoForecastWhenTheModelFails) {
+    Start();
+    Minute(5);
+    ASSERT_NE(device->logger.LastForecast(), nullptr);
+    predictor.works = false;
+    Minute(5);
+    EXPECT_EQ(device->logger.LastForecast(), nullptr);
+}
+
+TEST_F(LoggerTest, CC07_RemembersTheReadingsAfterARestart) {
+    Start();
+    Minute(5);
+    Minute(6);
+    Restart();
+    ASSERT_EQ(device->logger.Boot(), TripStatus::kOk);
+    minute += 3;
+    Minute(7);
+    ASSERT_EQ(predictor.seen.Size(), 6U);
+    EXPECT_EQ(predictor.seen.Load(0), 700);
+    EXPECT_EQ(predictor.seen.Load(1), History::kNone);
+    EXPECT_EQ(predictor.seen.Load(4), 600);
+    EXPECT_EQ(predictor.seen.Load(5), 500);
+}
+
+TEST_F(LoggerTest, CC07_ANewTripForgetsTheLastOne) {
+    Start();
+    predictor.celsius = 900;
+    for (int i = 0; i < 4; ++i) {
+        Minute(5);
+    }
+    ASSERT_EQ(device->logger.StartTrip(MakeTrip(), true), StartStatus::kOk);
+    EXPECT_EQ(device->logger.CurrentWarning(), Warning::kNone);
+    EXPECT_EQ(device->logger.LastForecast(), nullptr);
+    Minute(5);
+    EXPECT_EQ(predictor.seen.Size(), 1U);
 }
 
 }  // namespace

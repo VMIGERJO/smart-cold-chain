@@ -4,6 +4,7 @@
 // when the power fails. Everything in memory is then gone, as on a real board; only the flash,
 // which lives outside this module, is left.
 #include "cold_chain/logger.hpp"
+#include "cold_chain/model_predictor.hpp"
 
 using namespace cold_chain;
 
@@ -121,7 +122,8 @@ struct Device {
     TripKeeper trips{trip_slots, log, PageSha256};
     RecordSender sender{log, radio, radio, LoraSettings{}};
     CalibrationStore store{calibrations, PageSha256};
-    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store}};
+    ModelPredictor predictor{PageSha256};
+    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, predictor}};
     Calibration new_calibration;
 };
 
@@ -190,10 +192,19 @@ TO_PAGE(store) int store() { return static_cast<int>(device.logger.Store()); }
 // Sends what the gateway does not have yet. Returns a SendStatus.
 TO_PAGE(send) int send() { return static_cast<int>(device.logger.Send()); }
 
+// Looks ahead with the AI model. Returns whether there is a forecast.
+TO_PAGE(look_ahead) int look_ahead() {
+    device.logger.LookAhead();
+    return device.logger.LastForecast() != nullptr;
+}
+// The expected load temperature, 15, 30, 45 or 60 minutes from now for index 0 to 3.
+TO_PAGE(forecast) int forecast(std::uint32_t index) { return device.logger.LastForecast()->at(index); }
+TO_PAGE(warning) int warning() { return static_cast<int>(device.logger.CurrentWarning()); }
+
 // What the device does to get attention. The text is on its display.
-TO_PAGE(sound) int sound() { return device.logger.Alarms().Output().sound; }
-TO_PAGE(light) int light() { return device.logger.Alarms().Output().light; }
-TO_PAGE(display) const char* display() { return device.logger.Alarms().Output().text; }
+TO_PAGE(sound) int sound() { return device.logger.Output().sound; }
+TO_PAGE(light) int light() { return device.logger.Output().light; }
+TO_PAGE(display) const char* display() { return device.logger.Output().text; }
 TO_PAGE(acknowledge) void acknowledge() { device.logger.Alarms().Acknowledge(); }
 
 TO_PAGE(read_all) int read_all() {

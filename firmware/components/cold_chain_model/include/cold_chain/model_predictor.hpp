@@ -15,6 +15,7 @@ namespace cold_chain {
 struct ModelBytes {
     const std::uint8_t* data = nullptr;
     std::size_t size = 0;
+    Digest sha256{};
 };
 
 // Made by model/train.py.
@@ -23,7 +24,7 @@ extern const ModelBytes kForecastModel;
 // The AI model: a small neural network, run by LiteRT for Microcontrollers.
 class ModelPredictor : public Predictor {
 public:
-    explicit ModelPredictor(const ModelBytes& model = kForecastModel);
+    explicit ModelPredictor(Sha256 sha256, const ModelBytes& model = kForecastModel);
     ModelPredictor(const ModelPredictor&) = delete;
     ModelPredictor& operator=(const ModelPredictor&) = delete;
 
@@ -35,7 +36,7 @@ public:
     bool Predict(const History& history, Forecast& out) override;
 
 private:
-    bool Load(const ModelBytes& model);
+    bool Load(Sha256 sha256, const ModelBytes& model);
 
     static constexpr std::size_t kMemory = 4 * 1024;
     alignas(16) std::array<std::uint8_t, kMemory> memory_{};

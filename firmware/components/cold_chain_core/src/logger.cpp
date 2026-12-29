@@ -3,10 +3,19 @@
 namespace cold_chain {
 namespace {
 
-class LastAlarm : public RecordSink {
+// What the device has to know again after a restart.
+class Recall : public RecordSink {
 public:
-    void OnRecord(const Record& record) override { alarm = record.reading.alarm; }
+    explicit Recall(History& history) : history_(history) {}
+    void OnRecord(const Record& record) override {
+        const Reading& reading = record.reading;
+        alarm = reading.alarm;
+        history_.Add(reading.unix_seconds, reading.load, reading.air);
+    }
     Alarm alarm = Alarm::kNone;
+
+private:
+    History& history_;
 };
 
 }  // namespace
@@ -23,12 +32,15 @@ StoreStatus Logger::LoadCalibration() {
 }
 
 TripStatus Logger::OpenTrip() {
-    LastAlarm last;
+    history_.Clear();
+    has_forecast_ = false;
+    Recall last(history_);
     if (parts_.log.ForEach(last) != LogStatus::kOk) {
         return TripStatus::kLogError;
     }
     alarms_ = AlarmMonitor(parts_.trips.Current().limits);
     alarms_.Resume(last.alarm);
+    warner_ = ForecastWarner(parts_.trips.Current().limits, {});
     parts_.sender.SetTrip(parts_.trips.Current(), parts_.trips.Hash());
     on_trip_ = true;
     log_ready_ = true;
@@ -51,6 +63,7 @@ const Reading& Logger::Measure(std::uint32_t unix_seconds, bool clock_was_set) {
     MeasureTemperatures(parts_.load, parts_.air, parts_.delay, reading_);
     reading_.load = Correct(reading_.load, calibration_);
     reading_.alarm = on_trip_ ? alarms_.Update(reading_.load) : Alarm::kNone;
+    history_.Add(unix_seconds, reading_.load, reading_.air);
     return reading_;
 }
 
@@ -72,6 +85,32 @@ LogStatus Logger::Store() {
 
 SendStatus Logger::Send() {
     return on_trip_ ? parts_.sender.Run() : SendStatus::kUpToDate;
+}
+
+void Logger::LookAhead() {
+    has_forecast_ = on_trip_ && parts_.predictor.Predict(history_, forecast_);
+    if (on_trip_) {
+        warner_.Update(LastForecast());
+    }
+}
+
+Warning Logger::CurrentWarning() const {
+    return alarms_.Current() == Alarm::kNone ? warner_.Current() : Warning::kNone;
+}
+
+Signals Logger::Output() const {
+    Signals signals = alarms_.Output();
+    switch (CurrentWarning()) {
+        case Warning::kNone:
+            break;
+        case Warning::kColdSoon:
+            signals.text = "COLD SOON";
+            break;
+        case Warning::kWarmSoon:
+            signals.text = "WARM SOON";
+            break;
+    }
+    return signals;
 }
 
 }  // namespace cold_chain

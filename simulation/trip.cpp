@@ -12,6 +12,7 @@
 
 #include "cold_chain/host_records.hpp"
 #include "cold_chain/logger.hpp"
+#include "cold_chain/model_predictor.hpp"
 #include "cool_box.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
@@ -169,7 +170,9 @@ struct Device {
           trips(parts.trips, log, HostSha256),
           sender(log, parts.device_radio, parts.waves, LoraSettings{}),
           calibrations(parts.calibrations, HostSha256),
-          logger({load, air, kLoadProbe, parts.probes, log, trips, sender, calibrations}) {}
+          predictor(HostSha256),
+          logger({load, air, kLoadProbe, parts.probes, log, trips, sender, calibrations,
+                  predictor}) {}
 
     Ds18b20 load;
     Ds18b20 air;
@@ -177,6 +180,7 @@ struct Device {
     TripKeeper trips;
     RecordSender sender;
     CalibrationStore calibrations;
+    ModelPredictor predictor;
     Logger logger;
 };
 
@@ -239,6 +243,7 @@ void Run(const Options& options) {
             continue;
         }
         device->logger.Send();
+        device->logger.LookAhead();
     }
 }
 

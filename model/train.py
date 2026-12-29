@@ -4,6 +4,7 @@ Needs TensorFlow, so GitHub runs it: see .github/workflows/train.yml. The rows c
 `build/cold_chain_forecast samples`, which calculates the inputs with the code of the device.
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -68,9 +69,13 @@ def as_code(model: bytes) -> str:
         "    " + " ".join(f"0x{byte:02x}," for byte in model[i : i + 16])
         for i in range(0, len(model), 16)
     ]
+    digest = [f"0x{byte:02x}" for byte in hashlib.sha256(model).digest()]
     footer = (
         "\n};\n\n}  // namespace\n\n"
-        "const ModelBytes kForecastModel{kBytes, sizeof(kBytes)};\n\n"
+        "const ModelBytes kForecastModel{kBytes,\n"
+        "                                sizeof(kBytes),\n"
+        "                                {" + ", ".join(digest[:16]) + ",\n"
+        "                                 " + ", ".join(digest[16:]) + "}};\n\n"
         "}  // namespace cold_chain\n"
     )
     return HEADER + "\n".join(lines) + footer

@@ -20,6 +20,21 @@ FetchContent_Declare(googletest
 set(INSTALL_GTEST OFF)
 FetchContent_MakeAvailable(googletest)
 
+# LiteRT for Microcontrollers runs the AI model. The board gets the same version from Espressif.
+FetchContent_Declare(litert
+  URL https://components-file.espressif.com/components/espressif/esp-tflite-micro/1.4.4/espressif__esp-tflite-micro-v1.4.4.zip
+  URL_HASH SHA256=ffe90fa9cabceb1143d5b5759dca5e4af376978030700bb0c0232fea9fa5abc2
+  SOURCE_SUBDIR not-used)  # its own CMakeLists.txt is for ESP-IDF
+FetchContent_MakeAvailable(litert)
+set(MODEL firmware/components/cold_chain_model)
+file(STRINGS ${MODEL}/litert-sources.txt LITERT_SOURCES)
+list(TRANSFORM LITERT_SOURCES PREPEND ${litert_SOURCE_DIR}/)
+add_library(litert STATIC ${LITERT_SOURCES})
+target_compile_definitions(litert PUBLIC TF_LITE_STATIC_MEMORY)
+target_compile_options(litert PRIVATE -O2 -w)
+target_include_directories(litert SYSTEM PUBLIC
+  ${litert_SOURCE_DIR} ${litert_SOURCE_DIR}/third_party/flatbuffers/include)
+
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
 
 set(CORE firmware/components/cold_chain_core)
@@ -43,6 +58,11 @@ add_library(cold_chain_core
   ${CORE}/src/trip_keeper.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
 
+add_library(cold_chain_model STATIC ${MODEL}/src/model_data.cpp ${MODEL}/src/model_predictor.cpp)
+target_compile_options(cold_chain_model PRIVATE -O2)
+target_include_directories(cold_chain_model PUBLIC ${MODEL}/include)
+target_link_libraries(cold_chain_model PUBLIC cold_chain_core litert)
+
 # The simulated cool box, and trips with it to practise a prediction on.
 add_library(cold_chain_practice STATIC
   simulation/cool_box.cpp
@@ -58,8 +78,9 @@ target_link_libraries(cold_chain_practice PUBLIC cold_chain_core)
 add_executable(cold_chain_practice_trips simulation/practice_trips.cpp)
 target_link_libraries(cold_chain_practice_trips PRIVATE cold_chain_practice)
 
-add_executable(cold_chain_forecast simulation/forecast.cpp)
-target_link_libraries(cold_chain_forecast PRIVATE cold_chain_practice)
+add_executable(cold_chain_forecast simulation/forecast.cpp tests/sha256_host.cpp)
+target_include_directories(cold_chain_forecast PRIVATE tests)
+target_link_libraries(cold_chain_forecast PRIVATE cold_chain_practice cold_chain_model)
 
 add_executable(cold_chain_tests
   tests/alarm_test.cpp
@@ -68,9 +89,12 @@ add_executable(cold_chain_tests
   tests/cool_box_test.cpp
   tests/ds18b20_test.cpp
   tests/duty_cycle_test.cpp
+  tests/forecast_score_test.cpp
+  tests/forecast_test.cpp
   tests/host_records_test.cpp
   tests/logger_test.cpp
   tests/lora_test.cpp
+  tests/model_predictor_test.cpp
   tests/power_cut_test.cpp
   tests/practice_trip_test.cpp
   tests/radio_link_test.cpp
@@ -83,7 +107,7 @@ add_executable(cold_chain_tests
   tests/simulated_radio.cpp
   tests/trip_keeper_test.cpp
   tests/trip_test.cpp)
-target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice GTest::gtest_main)
+target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice cold_chain_model GTest::gtest_main)
 
 # A whole trip on simulated parts. The Python gateway starts it, and talks to it as to the board.
 add_executable(cold_chain_trip
@@ -92,10 +116,11 @@ add_executable(cold_chain_trip
   tests/simulated_flash.cpp
   tests/simulated_radio.cpp)
 target_include_directories(cold_chain_trip PRIVATE tests)
-target_link_libraries(cold_chain_trip PRIVATE cold_chain_practice)
+target_link_libraries(cold_chain_trip PRIVATE cold_chain_practice cold_chain_model)
 
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
+  target_link_libraries(cold_chain_forecast PRIVATE OpenSSL::Crypto)
   target_link_libraries(cold_chain_tests PRIVATE OpenSSL::Crypto)
   target_link_libraries(cold_chain_trip PRIVATE OpenSSL::Crypto)
 endif()

@@ -5,6 +5,8 @@
 #include "cold_chain/alarm.hpp"
 #include "cold_chain/calibration_store.hpp"
 #include "cold_chain/ds18b20.hpp"
+#include "cold_chain/forecast.hpp"
+#include "cold_chain/history.hpp"
 #include "cold_chain/record_log.hpp"
 #include "cold_chain/record_sender.hpp"
 #include "cold_chain/trip_keeper.hpp"
@@ -17,9 +19,10 @@ enum class StartStatus {
     kFailed,
 };
 
-// What the device does every minute: measure, compare with the limits, store and send.
+// What the device does every minute: measure, compare with the limits, store, send and look ahead.
 //
-// The alarm comes before storing and sending, so it works when those fail (CC-08).
+// The alarm comes first and the prediction last, so the alarm works when anything after it fails
+// (CC-08).
 class Logger {
 public:
     struct Parts {
@@ -31,6 +34,7 @@ public:
         TripKeeper& trips;
         RecordSender& sender;
         CalibrationStore& calibrations;
+        Predictor& predictor;
     };
 
     // The parts must outlive the logger.
@@ -55,7 +59,18 @@ public:
     // Sends what the gateway does not have yet.
     SendStatus Send();
 
+    // Predicts the load temperature from the readings of this trip, and updates the warning.
+    // Nothing else depends on the result. Call it after storing and sending.
+    void LookAhead();
+
     AlarmMonitor& Alarms() { return alarms_; }
+    // Null without a forecast.
+    const Forecast* LastForecast() const { return has_forecast_ ? &forecast_ : nullptr; }
+    // A warning that a limit is coming. During an alarm there is none, because it has come.
+    Warning CurrentWarning() const;
+    // The signals of the alarm. Without one, the text can show a warning, in silence.
+    Signals Output() const;
+
     const StoredCalibration& LoadProbeCalibration() const { return calibration_; }
 
 private:
@@ -65,6 +80,10 @@ private:
     AlarmMonitor alarms_{Limits{}};
     StoredCalibration calibration_;
     Reading reading_;
+    History history_;
+    ForecastWarner warner_{Limits{}, {}};
+    Forecast forecast_{};
+    bool has_forecast_ = false;
     bool on_trip_ = false;
     bool log_ready_ = false;
 };

@@ -16,6 +16,7 @@ tensorflow/lite/micro/memory_planner/greedy_memory_planner.cc
 tensorflow/lite/micro/memory_planner/linear_memory_planner.cc
 tensorflow/lite/micro/micro_allocation_info.cc
 tensorflow/lite/micro/micro_allocator.cc
+tensorflow/lite/micro/micro_common.cc
 tensorflow/lite/micro/micro_context.cc
 tensorflow/lite/micro/micro_interpreter.cc
 tensorflow/lite/micro/micro_interpreter_context.cc

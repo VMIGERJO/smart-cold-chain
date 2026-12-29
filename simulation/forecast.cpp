@@ -1,18 +1,24 @@
 // Trains and judges the forecast of M6 on simulated trips.
 //   samples: writes what the AI model sees, and what it should answer, for model/train.py
-//   compare: the straight line against the AI model
+//   choose: tries settings on the validation trips
+//   compare: the straight line against the AI model, on the validation trips. With --final on the
+//   test trips, which must not influence any choice
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "cold_chain/model_predictor.hpp"
 #include "forecast_score.hpp"
+#include "sha256_host.hpp"
 
 using namespace cold_chain;
 
@@ -78,6 +84,96 @@ void WriteSamples(const std::filesystem::path& folder, PracticeSet set) {
     std::cout << path.string() << ": " << rows << " rows\n";
 }
 
+SetScore ScoreSet(const std::vector<TripData>& trips,
+                  const std::vector<std::vector<std::optional<Forecast>>>& forecasts,
+                  std::int16_t margin) {
+    ForecastWarner::Settings settings;
+    settings.margin = margin;
+    SetScore score;
+    for (std::size_t i = 0; i < trips.size(); ++i) {
+        score.Add(ScoreForecasts(trips[i].plan, trips[i].readings, forecasts[i], settings));
+    }
+    return score;
+}
+
+std::vector<std::vector<std::optional<Forecast>>> ForecastAll(const std::vector<TripData>& trips,
+                                                             Predictor& predictor) {
+    std::vector<std::vector<std::optional<Forecast>>> forecasts;
+    forecasts.reserve(trips.size());
+    for (const TripData& trip : trips) {
+        forecasts.push_back(ForecastTrip(trip.readings, predictor));
+    }
+    return forecasts;
+}
+
+// The mean difference between forecast and reading, in °C, for each moment ahead.
+std::array<double, kForecastMinutes.size()> MeanErrors(
+    const std::vector<TripData>& trips,
+    const std::vector<std::vector<std::optional<Forecast>>>& forecasts) {
+    std::array<double, kForecastMinutes.size()> errors{};
+    for (std::size_t j = 0; j < errors.size(); ++j) {
+        const auto ahead = static_cast<std::size_t>(kForecastMinutes[j]);
+        double sum = 0;
+        double count = 0;
+        for (std::size_t t = 0; t < trips.size(); ++t) {
+            for (std::size_t i = 0; i + ahead < trips[t].readings.size(); ++i) {
+                const SensorReading& later = trips[t].readings[i + ahead].load;
+                if (forecasts[t][i] && later.status == SensorStatus::kOk) {
+                    sum += std::abs((*forecasts[t][i])[j] - later.centi_celsius) / 100.0;
+                    count += 1;
+                }
+            }
+        }
+        errors[j] = sum / count;
+    }
+    return errors;
+}
+
+void PrintScore(const SetScore& score) {
+    std::printf("caught %3u of %3u (%5.1f%%)  false %3u, %.2f a day, in %2u trips  right %3u of %3u\n",
+                score.caught, score.breaches, 100 * score.Caught(), score.false_warnings,
+                score.FalsePerDay(), score.trips_with_false_warning, score.right,
+                score.trips - score.too_early);
+}
+
+// Tries margins, and lengths of the straight line, on the trips that are meant for choosing.
+void Choose() {
+    const std::vector<TripData> trips = Trips(PracticeSet::kValidation);
+    const auto try_margins = [&trips](const char* name, Predictor& predictor) {
+        const auto forecasts = ForecastAll(trips, predictor);
+        for (const int margin : {-20, -15, -10, -5, 0, 5, 10, 15, 20}) {
+            std::printf("%-12s margin %3d  ", name, margin);
+            PrintScore(ScoreSet(trips, forecasts, static_cast<std::int16_t>(margin)));
+        }
+    };
+    for (const std::size_t minutes : {20U, 30U, 45U, 60U, 90U}) {
+        TrendPredictor trend(minutes);
+        try_margins(("line " + std::to_string(minutes) + " min").c_str(), trend);
+    }
+    ModelPredictor model(HostSha256);
+    try_margins("model", model);
+}
+
+void Compare(const std::vector<PracticeSet>& sets) {
+    std::cout << "SIMULATED trips from a heat model, not measured on a real cool box.\n";
+    TrendPredictor trend;
+    ModelPredictor model(HostSha256);
+    for (const PracticeSet set : sets) {
+        const std::vector<TripData> trips = Trips(set);
+        for (Predictor* const method : {static_cast<Predictor*>(&trend), static_cast<Predictor*>(&model)}) {
+            const auto forecasts = ForecastAll(trips, *method);
+            std::printf("%-11s %-5s ", NameOf(set), method == &trend ? "line" : "model");
+            PrintScore(ScoreSet(trips, forecasts, 0));
+            std::printf("%17s mean error in °C:", "");
+            const auto errors = MeanErrors(trips, forecasts);
+            for (std::size_t j = 0; j < errors.size(); ++j) {
+                std::printf("  %d min %.3f", kForecastMinutes[j], errors[j]);
+            }
+            std::printf("\n");
+        }
+    }
+}
+
 }  // namespace
 
 int main(int count, char** values) {
@@ -87,22 +183,15 @@ int main(int count, char** values) {
             std::filesystem::create_directories(arguments[1]);
             WriteSamples(arguments[1], PracticeSet::kTrain);
             WriteSamples(arguments[1], PracticeSet::kValidation);
-            return 0;
-        }
-        for (std::size_t minutes : {20U, 30U, 45U, 60U, 90U, 120U}) {
-            TrendPredictor trend(minutes);
-            std::vector<std::vector<std::optional<Forecast>>> all;
-            const auto trips = Trips(PracticeSet::kValidation);
-            for (const auto& t : trips) all.push_back(ForecastTrip(t.readings, trend));
-            for (int margin : {-40, -20, 0, 20, 50, 80}) {
-                SetScore s;
-                for (std::size_t i = 0; i < trips.size(); ++i)
-                    s.Add(ScoreForecasts(trips[i].plan, trips[i].readings, all[i],
-                                         {static_cast<std::int16_t>(margin), 3, 15}));
-                std::printf("%3zu %4d caught %5.1f%% false/day %.2f trips-false %u right %u/%u\n",
-                            minutes, margin, 100 * s.Caught(), s.FalsePerDay(),
-                            s.trips_with_false_warning, s.right, s.trips - s.too_early);
-            }
+        } else if (arguments == std::vector<std::string>{"choose"}) {
+            Choose();
+        } else if (arguments == std::vector<std::string>{"compare"}) {
+            Compare({PracticeSet::kValidation});
+        } else if (arguments == std::vector<std::string>{"compare", "--final"}) {
+            Compare({PracticeSet::kTest, PracticeSet::kOtherBoxes});
+        } else {
+            std::cerr << "cold_chain_forecast samples FOLDER | choose | compare [--final]\n";
+            return 2;
         }
         return 0;
     } catch (const std::exception& error) {

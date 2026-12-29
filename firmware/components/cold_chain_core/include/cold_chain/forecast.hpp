@@ -28,6 +28,7 @@ public:
 // best, drawn on into the future.
 class TrendPredictor : public Predictor {
 public:
+    // 45 minutes was best on the validation trips.
     explicit TrendPredictor(std::size_t minutes = 45) : minutes_(minutes) {}
     bool Predict(const History& history, Forecast& out) override;
 
@@ -57,7 +58,8 @@ enum class Warning : std::uint8_t {
 class ForecastWarner {
 public:
     struct Settings {
-        // How far outside the limits a forecast must be. Negative warns sooner.
+        // How far outside the limits a forecast must be, in hundredths of a degree. Of the values
+        // tried on the validation trips, 0 was best for the straight line and for the model.
         std::int16_t margin = 0;
         // This many forecasts in a row have to agree before the warning starts, or stops.
         int start_after = 3;
@@ -67,7 +69,7 @@ public:
     ForecastWarner(const Limits& limits, const Settings& settings)
         : limits_(limits), settings_(settings) {}
 
-    // Call once a minute. Without a forecast there is no warning.
+    // Call once a minute, with null if there is no forecast. A short gap does not end a warning.
     Warning Update(const Forecast* forecast);
     Warning Current() const { return warning_; }
 
