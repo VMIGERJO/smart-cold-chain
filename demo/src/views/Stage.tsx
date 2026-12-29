@@ -60,6 +60,8 @@ export function Stage(props: {
   const { control, view, look, open } = props;
   const { state } = control;
   const box = useRef<HTMLDivElement>(null);
+  /** An address such as #alarm starts at its part, without sliding there. */
+  const shown = useRef(false);
 
   useEffect(() => {
     for (const [name, text] of Object.entries(liveTexts(state))) {
@@ -109,7 +111,8 @@ export function Stage(props: {
         strip.clientWidth / 2
       : 0;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    strip.scrollTo({ left, behavior: still ? "auto" : "smooth" });
+    strip.scrollTo({ left, behavior: still || !shown.current ? "auto" : "smooth" });
+    shown.current = true;
   }, [target, view]);
 
   return (
