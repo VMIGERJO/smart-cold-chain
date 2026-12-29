@@ -26,7 +26,7 @@ export function Intruder({ control }: { control: StationControl }): ComponentChi
       <p>
         Anyone nearby can receive the messages of the logger. They are encrypted with
         AES-256-GCM, and the key is only in the logger and its gateway. This was the last
-        message. The marked part is readable and holds the number of the message.
+        message. Only the underlined part is readable. It holds the number of the message.
       </p>
       {lastSent ? (
         <p className="bytes">
