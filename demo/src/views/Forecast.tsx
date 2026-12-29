@@ -1,5 +1,7 @@
 import type { ComponentChildren } from "preact";
-import { FORECAST_MINUTES, Warning } from "../sim/types.ts";
+import { FORECAST_MINUTES } from "../sim/types.ts";
+import { ForecastPlot } from "./ForecastPlot.tsx";
+import { outlook } from "./outlook.ts";
 import type { StationControl } from "./use-station.ts";
 
 /** Printed by `cold_chain_forecast compare --fresh`. */
@@ -9,41 +11,27 @@ const results: [what: string, line: string, model: string][] = [
   ["Average error, one hour ahead", "0.20 °C", "0.12 °C"],
 ];
 
-const warningText: Record<Warning, string> = {
-  [Warning.none]: "None",
-  [Warning.coldSoon]: "Too cold soon",
-  [Warning.warmSoon]: "Too warm soon",
-};
-
 export function Forecast({ control }: { control: StationControl }): ComponentChildren {
   const { state, act } = control;
-  const { forecast, warning, modelDamaged, powered } = state;
+  const { forecast, modelDamaged, powered, trip } = state;
+  const isOutside = (load: number): boolean => load < trip.low || load > trip.high;
   return (
     <section className="panel forecast-panel" aria-labelledby="forecast-title">
-      <h2 id="forecast-title">Forecast</h2>
-      <p>
-        A small neural network in the logger looks at the last two hours and estimates how warm
-        the load will be in the next one. If that crosses a limit, the display gives a warning.
-        The network has 1,796 numbers and runs on{" "}
-        <a href="https://ai.google.dev/edge/litert/microcontrollers/overview">
-          LiteRT for Microcontrollers
-        </a>
-        , software made for small chips.
-      </p>
-      <dl className="results">
+      <h2 id="forecast-title">Early warning</h2>
+      <p className="outlook">{outlook(state)}</p>
+      <ForecastPlot state={state} />
+      <dl className="ahead">
         {FORECAST_MINUTES.map((minutes, index) => {
-          const celsius = forecast?.[index];
+          const load = forecast?.[index];
           return (
             <div key={minutes}>
-              <dt>In {minutes} minutes</dt>
-              <dd>{celsius === undefined ? "Unknown" : `${(celsius / 100).toFixed(1)} °C`}</dd>
+              <dt>{minutes} min</dt>
+              <dd className={load !== undefined && isOutside(load) ? "outside" : undefined}>
+                {load === undefined ? "?" : `${(load / 100).toFixed(1)} °C`}
+              </dd>
             </div>
           );
         })}
-        <div>
-          <dt>Warning</dt>
-          <dd>{warningText[warning]}</dd>
-        </div>
       </dl>
       <div className="row">
         <button
@@ -59,6 +47,23 @@ export function Forecast({ control }: { control: StationControl }): ComponentChi
             : "The alarm doesn't use the forecast. Damage the model and open the lid to test that."}
         </span>
       </div>
+    </section>
+  );
+}
+
+/** What makes the forecast, and how it did on trips it had never seen. */
+export function ForecastModel(): ComponentChildren {
+  return (
+    <section className="panel forecast-panel" aria-label="The AI model">
+      <p>
+        A small neural network in the logger looks at the last two hours and estimates how warm
+        the load will be in the next one. If that crosses a limit, the display gives a warning.
+        The network has 1,796 numbers and runs on{" "}
+        <a href="https://ai.google.dev/edge/litert/microcontrollers/overview">
+          LiteRT for Microcontrollers
+        </a>
+        , software made for small chips.
+      </p>
       <table>
         <caption>
           Compared on 600 simulated trips that the model had never seen. The straight line

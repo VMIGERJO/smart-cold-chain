@@ -505,11 +505,11 @@
 }
 /* The drawing follows what happens. */
 .strip [data-name="cool-box"] :is(path:first-child, rect:last-child) {
-  transform-origin: 32px 124px;
+  transform-origin: 348px 124px;
   transition: transform 0.4s;
 }
 .strip[data-lid="open"] [data-name="cool-box"] :is(path:first-child, rect:last-child) {
-  transform: rotate(-5deg);
+  transform: rotate(5deg);
 }
 .strip[data-power="off"] [data-part="record-log"] .screen {
   fill: var(--inset);
@@ -655,4 +655,68 @@
 }
 .chart {
   overflow: hidden;
+}
+
+/* The early warning: a line for what is measured, dots for what is predicted. */
+.outlook {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.forecast-plot {
+  min-width: 0;
+  overflow: hidden;
+}
+.forecast-plot svg {
+  display: block;
+}
+.forecast-plot text {
+  font-size: 13px;
+  fill: var(--muted);
+}
+.forecast-plot .allowed {
+  fill: color-mix(in srgb, var(--data) 14%, transparent);
+}
+.forecast-plot :is(.limit, .now) {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+.forecast-plot .now {
+  stroke: var(--muted);
+  stroke-dasharray: none;
+}
+.forecast-plot path {
+  fill: none;
+  stroke: var(--data);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.forecast-plot .predicted {
+  stroke-dasharray: 2 4;
+}
+.forecast-plot circle {
+  fill: var(--panel);
+  stroke: var(--data);
+  stroke-width: 2.5;
+}
+.forecast-plot .outside {
+  fill: var(--danger);
+  stroke: var(--danger);
+}
+.ahead {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.ahead dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.ahead dd {
+  font-weight: 700;
+}
+.ahead .outside {
+  color: var(--danger);
 }

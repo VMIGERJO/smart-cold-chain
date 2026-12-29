@@ -6,7 +6,7 @@ import { Chart } from "./Chart.tsx";
 import { CoolBox } from "./CoolBox.tsx";
 import { Faults } from "./Faults.tsx";
 import { Folded } from "./Folded.tsx";
-import { Forecast } from "./Forecast.tsx";
+import { Forecast, ForecastModel } from "./Forecast.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";
 import { LastReadings } from "./LastReadings.tsx";
 import { Memory } from "./Memory.tsx";
@@ -47,6 +47,9 @@ export function Details({
       return (
         <>
           <Forecast control={control} />
+          <Folded title="How the forecast works">
+            <ForecastModel />
+          </Folded>
           <Folded title="Trips the model learned from">
             <PracticeTrips modules={modules} />
           </Folded>

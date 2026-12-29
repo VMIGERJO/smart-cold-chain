@@ -1,5 +1,5 @@
 import type { Snapshot } from "../sim/station.ts";
-import { type Reading, SendStatus, Warning } from "../sim/types.ts";
+import { Alarm, type Reading, SendStatus, Warning } from "../sim/types.ts";
 import { airText, count } from "./format.ts";
 
 function radio({ powered, records, received, sending }: Snapshot): string {
@@ -14,10 +14,13 @@ function radio({ powered, records, received, sending }: Snapshot): string {
 const screen = ({ load, loadStatus }: Reading): string =>
   loadStatus === 0 ? `${(load / 100).toFixed(1)} °C` : "?";
 
-function warningText({ powered, forecast, warning }: Snapshot): string {
+function warningText({ powered, forecast, warning, records }: Snapshot): string {
   if (!powered) return "off";
-  if (warning !== Warning.none) return warning === Warning.coldSoon ? "cold soon" : "warm soon";
-  return forecast ? "no limit coming" : "no forecast";
+  const alarm = records.at(-1)?.alarm;
+  if (alarm === Alarm.tooCold || alarm === Alarm.tooWarm) return "limit passed";
+  if (!forecast) return "no forecast";
+  if (warning === Warning.none) return "no limit coming";
+  return warning === Warning.coldSoon ? "cold soon" : "warm soon";
 }
 
 /** The texts in the drawing that change, by their data-live name. */

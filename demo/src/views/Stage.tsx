@@ -16,8 +16,8 @@ const buttons = order
 const drawing = {
   __html: wide
     .replace(
-      'viewBox="0 0 1150 390"',
-      'viewBox="14 8 1136 378" role="group" aria-label="The system. Select a part to open it."',
+      'viewBox="0 0 1214 390"',
+      'viewBox="14 8 1200 378" role="group" aria-label="The system. Select a part to open it."',
     )
     .replace("</svg>", `${buttons}</svg>`),
 };
