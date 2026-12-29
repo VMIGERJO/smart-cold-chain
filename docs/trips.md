@@ -49,6 +49,7 @@ The limits were chosen with reference to AMedP-1.20, edition A version 1 (Februa
 - Three failed readings in a row give an alarm too. One failed reading often has no lasting cause.
 - A probe that fails during a temperature alarm does not end it.
 - Someone can silence the sound. Light and text stay until the alarm ends, and a new alarm sounds again.
+- Without an alarm, the display can show a warning from the [forecast](forecast.md). The alarm never depends on it.
 - Every record says which alarm was on. After a restart the logger continues with that of the last record.
 
 The low alarm at 2 °C has to come before the load is below 1 °C (CC-03). With a reading every minute that holds while the probe is at most 0.5 °C off and the load cools by at most 0.5 °C a minute.

@@ -487,3 +487,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.forecast-panel .row {
+  align-items: center;
+}
+.forecast-panel caption {
+  padding-bottom: 0.5rem;
+  text-align: left;
+}

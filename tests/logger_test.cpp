@@ -115,6 +115,7 @@ protected:
 TEST_F(LoggerTest, StoresNothingWithoutATrip) {
     EXPECT_EQ(Minute(5), LogStatus::kNotMounted);
     EXPECT_EQ(CurrentAlarm(), Alarm::kNone);
+    EXPECT_EQ(device->logger.LastForecast(), nullptr);
     EXPECT_TRUE(waves.Transmissions().empty());
 }
 

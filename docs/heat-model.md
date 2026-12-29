@@ -1,6 +1,6 @@
 # Heat model and practice trips
 
-The prediction of M6 has to learn from many trips, and there are no real ones yet. A heat model of a cool box makes them. **All these trips are simulated.** A model that trains on them may learn only this heat model, so hardware gate 6 judges the prediction on real trips alone.
+The [forecast](forecast.md) has to learn from many trips, and there are no real ones yet. A heat model of a cool box makes them. **All these trips are simulated.** A model that trains on them may learn only this heat model, so hardware gate 6 judges the prediction on real trips alone.
 
 ## The box
 

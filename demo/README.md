@@ -5,6 +5,7 @@ The page at coldchain.jordivanmigerode.be. It runs the C++ code of this reposito
 ## How it works
 
 - `cpp/device.cpp` compiles the real logger to WebAssembly, a format that browsers can run.
+- The AI model runs in that same module, with LiteRT for Microcontrollers. `cpp/build.sh` downloads its source code.
 - `cpp/gateway.cpp` does the same with the receiving end of the radio link.
 - `cpp/hardware.cpp` does the same with the flash, probe and radio simulators from `../tests`, and the heat model of the cool box from `../simulation`.
 - `cpp/practice.cpp` makes the same practice trips as the program `cold_chain_practice_trips`.

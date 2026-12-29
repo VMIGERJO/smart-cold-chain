@@ -168,6 +168,12 @@ TEST_F(WarnerTest, CC07_WarnsAfterThreeForecastsInARow) {
     EXPECT_EQ(After(1, kCold), Warning::kColdSoon);
 }
 
+TEST_F(WarnerTest, CC07_ForecastsThatDisagreeGiveNoWarning) {
+    After(2, kWarm);
+    EXPECT_EQ(After(1, kCold), Warning::kNone);
+    EXPECT_EQ(After(1, kWarm), Warning::kNone);
+}
+
 TEST_F(WarnerTest, CC07_StopsAfterFifteenGoodForecasts) {
     After(3, kWarm);
     EXPECT_EQ(After(14, kFine), Warning::kWarmSoon);
