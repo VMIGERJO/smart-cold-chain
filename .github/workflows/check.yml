@@ -54,6 +54,10 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache libssl-dev libsdl2-2.0-0 libslirp0 libpixman-1-0
+      - name: Build the bench around the emulator
+        run: |
+          cmake -G Ninja -S . -B build
+          cmake --build build --target cold_chain_bench
       - name: Look for ESP-IDF in the cache
         id: idf
         uses: actions/cache/restore@v5
@@ -98,10 +102,6 @@ jobs:
         with:
           path: ~/.cache/ccache
           key: ccache-${{ env.IDF_VERSION }}-${{ github.run_id }}
-      - name: Build the bench around the emulator
-        run: |
-          cmake -G Ninja -S . -B build
-          cmake --build build --target cold_chain_bench
       - run: pipx install uv==0.9.7
       - name: Run whole trips in the emulator
         run: |

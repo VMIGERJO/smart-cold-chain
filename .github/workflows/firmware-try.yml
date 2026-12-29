@@ -7,6 +7,19 @@ permissions:
   contents: read
 
 jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libssl-dev
+      - run: cmake -G Ninja -S . -B build
+      - run: cmake --build build -- -k 0
+      - run: ctest --test-dir build -j 4 --output-on-failure
+      # The gateway tests run a whole trip with the program that was just built.
+      - run: pipx install uv==0.9.7
+      - run: gateway/check.sh
+
   # The page that runs the device code in a browser. Cloudflare builds and publishes it by itself.
   demo:
     runs-on: ubuntu-latest
@@ -41,6 +54,10 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache libssl-dev libsdl2-2.0-0 libslirp0 libpixman-1-0
+      - name: Build the bench around the emulator
+        run: |
+          cmake -G Ninja -S . -B build
+          cmake --build build --target cold_chain_bench
       - name: Look for ESP-IDF in the cache
         id: idf
         uses: actions/cache/restore@v5
@@ -90,10 +107,6 @@ jobs:
         with:
           path: ~/.cache/ccache
           key: ccache-${{ env.IDF_VERSION }}-${{ github.run_id }}
-      - name: Build the bench around the emulator
-        run: |
-          cmake -G Ninja -S . -B build
-          cmake --build build --target cold_chain_bench
       - run: pipx install uv==0.9.7
       - name: Run whole trips in the emulator
         run: |

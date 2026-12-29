@@ -26,7 +26,7 @@ public:
 
     bool IsBlack(int x, int y) const {
         const auto column = static_cast<std::size_t>(x);
-        return ((lines_[static_cast<std::size_t>(y)][column / 8] >> (column % 8)) & 1U) == 0;
+        return ((static_cast<unsigned>(At(y)[column / 8]) >> (column % 8)) & 1U) == 0;
     }
     const Line& At(int y) const { return lines_[static_cast<std::size_t>(y)]; }
 
