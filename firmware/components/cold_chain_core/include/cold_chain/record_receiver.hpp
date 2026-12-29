@@ -38,6 +38,10 @@ public:
     virtual std::uint32_t UnixSeconds() { return 0; }
 };
 
+// Waits for the question of a device, so that a gateway needs no setting to know which one it serves.
+// Returns false if none came. The question gets no answer; the device asks again a minute later.
+bool FindDevice(Radio& radio, Sha256 sha256, std::uint32_t timeout_ms, std::uint64_t& device_id);
+
 // The gateway's side of the radio link, for one device (CC-05).
 //
 // It calculates the hash of every record again, and accepts only records that link up with the

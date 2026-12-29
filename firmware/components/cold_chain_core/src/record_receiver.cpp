@@ -2,6 +2,18 @@
 
 namespace cold_chain {
 
+bool FindDevice(Radio& radio, Sha256 sha256, std::uint32_t timeout_ms, std::uint64_t& device_id) {
+    Message message;
+    Question question;
+    Digest hash{};
+    if (!radio.Receive(message, timeout_ms) || !Decode(message, question) ||
+        !HashTrip(question.trip, sha256, hash) || TagOf(hash) != question.trip_tag) {
+        return false;
+    }
+    device_id = question.trip.device_id;
+    return true;
+}
+
 bool RecordReceiver::Listen(std::uint32_t timeout_ms) {
     Message message;
     Confirmation confirmation;

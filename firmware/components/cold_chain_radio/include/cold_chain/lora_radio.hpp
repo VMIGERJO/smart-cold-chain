@@ -21,6 +21,10 @@ struct RadioPins {
     std::uint32_t busy;
 };
 
+// How the Wio-SX1262 is connected to the XIAO ESP32S3. From the maker's documentation, and not yet
+// checked on a board.
+inline constexpr RadioPins kBoardRadioPins{41, 39, 42, 40};
+
 // The SX1262 LoRa radio, driven by RadioLib. RadioLib reaches the pins through its own interface,
 // so the chip and the test simulator each supply one.
 class LoraRadio : public Radio {

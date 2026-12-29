@@ -145,14 +145,26 @@ target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice cold_chain_mo
 # A whole trip on simulated parts. The Python gateway starts it, and talks to it as to the board.
 add_executable(cold_chain_trip
   simulation/trip.cpp
+  simulation/trip_options.cpp
   tests/sha256_host.cpp
   tests/simulated_flash.cpp
   tests/simulated_radio.cpp)
 target_include_directories(cold_chain_trip PRIVATE tests)
 target_link_libraries(cold_chain_trip PRIVATE cold_chain_practice cold_chain_model)
 
+# The world around the firmware in the emulator. See firmware/emulator.
+add_executable(cold_chain_bench
+  simulation/bench.cpp
+  simulation/emulator.cpp
+  simulation/trip_options.cpp
+  tests/sha256_host.cpp
+  tests/simulated_lcd.cpp)
+target_include_directories(cold_chain_bench PRIVATE tests)
+target_link_libraries(cold_chain_bench PRIVATE cold_chain_practice)
+
 if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
+  target_link_libraries(cold_chain_bench PRIVATE OpenSSL::Crypto)
   target_link_libraries(cold_chain_forecast PRIVATE OpenSSL::Crypto)
   target_link_libraries(cold_chain_tests PRIVATE OpenSSL::Crypto)
   target_link_libraries(cold_chain_trip PRIVATE OpenSSL::Crypto)

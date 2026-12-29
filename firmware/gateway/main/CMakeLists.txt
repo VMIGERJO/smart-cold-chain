@@ -1,0 +1,1 @@
+idf_component_register(SRCS main.cpp PRIV_REQUIRES cold_chain_core cold_chain_radio esp_platform)

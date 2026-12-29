@@ -425,6 +425,22 @@ TEST(RadioLink, CC05_IgnoresAQuestionThatWasDamagedOnTheWay) {
     EXPECT_TRUE(link.saved.trips.empty());
 }
 
+TEST(RadioLink, CC05_AGatewayFindsItsDevice) {
+    Link link;
+    std::uint64_t found = 0;
+    EXPECT_FALSE(FindDevice(link.gateway_radio, HostSha256, 1000, found)) << "silence";
+    Question question{link.keeper->Current(), TagOf(link.keeper->Hash())};
+    ++question.trip.device_id;
+    link.device_radio.Send(Encode(question));
+    EXPECT_FALSE(FindDevice(link.gateway_radio, HostSha256, 1000, found)) << "damaged";
+    link.device_radio.Send(Encode(Confirmation{}));
+    EXPECT_FALSE(FindDevice(link.gateway_radio, HostSha256, 1000, found)) << "another kind";
+    --question.trip.device_id;
+    link.device_radio.Send(Encode(question));
+    EXPECT_TRUE(FindDevice(link.gateway_radio, HostSha256, 1000, found));
+    EXPECT_EQ(found, kDeviceId);
+}
+
 TEST(RadioLink, CC05_GatewayAnswersOldRecordsWithItsPosition) {
     Link link;
     link.Minutes(5);

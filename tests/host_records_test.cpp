@@ -6,6 +6,7 @@
 #include <deque>
 #include <string>
 
+#include "cold_chain/line_reader.hpp"
 #include "sha256_host.hpp"
 #include "test_support.hpp"
 
@@ -123,6 +124,19 @@ TEST_F(HostRecordsTest, CC06_AsksTheComputerForTheTime) {
     }
     computer.answers.clear();
     EXPECT_EQ(records.UnixSeconds(), 0U);
+}
+
+TEST(LineReader, PutsLinesTogether) {
+    LineReader reader;
+    std::vector<std::string> lines;
+    const std::string longest(kMaxLine, 'x');
+    for (const char character : "one\r\n\n" + longest + "\n" + longest + "y\ntwo\nrest") {
+        Line line;
+        if (reader.Add(character, line)) {
+            lines.emplace_back(line.text.data(), line.size);
+        }
+    }
+    EXPECT_EQ(lines, (std::vector<std::string>{"one", "", longest, "two"}));
 }
 
 }  // namespace

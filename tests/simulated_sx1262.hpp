@@ -15,7 +15,7 @@
 // because it is asleep. It knows nothing of noise, range or real power.
 class SimulatedSx1262 : public RadioLibHal {
 public:
-    static constexpr cold_chain::RadioPins kPins{41, 39, 42, 40};
+    static constexpr cold_chain::RadioPins kPins = cold_chain::kBoardRadioPins;
 
     SimulatedSx1262() : RadioLibHal(0, 1, 0, 1, 1, 2) { Restart(); }
 

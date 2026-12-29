@@ -1,0 +1,5 @@
+# For programs on a real board. The log goes to the serial pins, and USB carries only our lines.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# RadioLib needs a 1 ms system tick for its timing.
+CONFIG_FREERTOS_HZ=1000
