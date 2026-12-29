@@ -5,6 +5,7 @@
 // would use over its USB cable. What the chip does goes to --log, one line for each event, and
 // pictures of the display to --pictures. firmware/emulator/main/test_bench.hpp explains the lines
 // between the chip and this program.
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
