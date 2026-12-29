@@ -1,0 +1,69 @@
+import type { ComponentChildren } from "preact";
+import type { Modules } from "../sim/hardware.ts";
+import { AlarmPanel } from "./AlarmPanel.tsx";
+import { Calibration } from "./Calibration.tsx";
+import { Chart } from "./Chart.tsx";
+import { CoolBox } from "./CoolBox.tsx";
+import { Faults } from "./Faults.tsx";
+import { Folded } from "./Folded.tsx";
+import { Forecast } from "./Forecast.tsx";
+import { HundredCuts } from "./HundredCuts.tsx";
+import { LastReadings } from "./LastReadings.tsx";
+import { Memory } from "./Memory.tsx";
+import { PracticeTrips } from "./PracticeTrips.tsx";
+import { RadioLink } from "./RadioLink.tsx";
+import type { StationControl } from "./use-station.ts";
+import type { Part } from "./views.ts";
+
+/** What opens below the drawing for each part, except the report. That one stays on the page. */
+export function Details({
+  view,
+  control,
+  modules,
+}: {
+  view: Part;
+  control: StationControl;
+  modules: Modules;
+}): ComponentChildren {
+  const { state } = control;
+  switch (view) {
+    case "box":
+      return <CoolBox control={control} />;
+    case "probe":
+      return (
+        <>
+          <Calibration control={control} />
+          <Faults control={control} />
+        </>
+      );
+    case "logger":
+      return (
+        <>
+          <Memory state={state} />
+          <HundredCuts modules={modules} />
+        </>
+      );
+    case "forecast":
+      return (
+        <>
+          <Forecast control={control} />
+          <Folded title="Trips the model learned from">
+            <PracticeTrips modules={modules} />
+          </Folded>
+        </>
+      );
+    case "radio":
+      return <RadioLink control={control} />;
+    case "dashboard":
+      return (
+        <>
+          <Chart state={state} />
+          <LastReadings trip={state.trip} records={state.records} />
+        </>
+      );
+    case "alarm":
+      return <AlarmPanel control={control} />;
+    case "report":
+      return null;
+  }
+}

@@ -12,7 +12,7 @@ The page at coldchain.jordivanmigerode.be. It runs the C++ code of this reposito
 - `src/sim` connects the three. A power cut stops the device code in the middle of a write and throws that instance away, so its memory is really gone. Switching on starts a new instance, which finds only the flash.
 - The last three sectors of the simulated flash hold the trips and the calibrations, apart from the records.
 - `src/report` runs the gateway's Python files with [Pyodide](https://pyodide.org/en/stable/), in a worker beside the page. The site serves Pyodide itself, about 6 MB compressed, and a browser downloads it only when someone asks for a report.
-- `src/diagram` has the drawing of the portfolio page on jordivanmigerode.be. The page fills in the `data-live` texts.
+- `src/diagram` has the drawing of the portfolio page on jordivanmigerode.be. The page fills in the `data-live` texts, keeps the drawing in view and uses it as the menu.
 - `dashboard` is the screen of the gateway program. It shares its trip view with the demo and is not published.
 - `src/sim/check.ts` keeps its own list of confirmed readings, and compares it with what the device reads back after each cut, and with what the gateway received.
 - `src/views` is the page, in Preact. The general look comes from the [ui-kit](https://github.com/VMIGERJO/ui-kit) package.
@@ -41,4 +41,4 @@ Cloudflare builds every push to `main` and publishes it only if the tests in C++
 
 ## After a milestone
 
-Connect the new part in `cpp` and `src/sim`, show it on the page, and change its kind in `src/views/Parts.tsx`.
+Connect the new part in `cpp` and `src/sim`, show it in the details of its part (`src/views/Details.tsx`; the parts and where to click them are in `src/views/views.ts`), and change its kind in `src/views/Parts.tsx`.

@@ -1,9 +1,6 @@
-import { Banner } from "@vmigerjo/ui-kit";
-import type { ComponentChildren } from "preact";
 import type { Restart, Snapshot } from "../sim/station.ts";
 import { count, loadText } from "./format.ts";
 import { Alarm, FORECAST_MINUTES, type StoredRecord, Warning } from "../sim/types.ts";
-import type { StationControl } from "./use-station.ts";
 
 function unfinished({ keptUnfinished, skippedHalf }: Restart): string {
   if (keptUnfinished)
@@ -42,7 +39,8 @@ function alarmMessage(state: Snapshot, last: StoredRecord): Message {
   };
 }
 
-function message(state: Snapshot): Message {
+/** What matters most at this moment. */
+export function message(state: Snapshot): Message {
   const { lastRestart, lostEver, records } = state;
   if (lostEver > 0) {
     return {
@@ -77,31 +75,7 @@ function message(state: Snapshot): Message {
   }
   return {
     title: "Recording",
-    text: "Try cutting the power. Every reading that was already stored should still be there when you switch it back on.",
+    text: "The logger stores a reading every minute. Select a part of the drawing to see more of it.",
     attention: false,
   };
-}
-
-export function StatusBanner({ control }: { control: StationControl }): ComponentChildren {
-  const { state, act, startOver } = control;
-  const { title, text, attention } = message(state);
-  return (
-    <Banner title={title} text={text} attention={attention} live>
-      {state.powered && state.full && (
-        <button type="button" onClick={startOver}>
-          Start over
-        </button>
-      )}
-      {state.powered && !state.full && (
-        <button type="button" onClick={() => act((station) => station.cutPower())}>
-          Cut the power
-        </button>
-      )}
-      {!state.powered && (
-        <button type="button" onClick={() => act((station) => station.switchOn())}>
-          Switch it on
-        </button>
-      )}
-    </Banner>
-  );
 }

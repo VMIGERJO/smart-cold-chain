@@ -24,7 +24,7 @@ export interface Temperatures {
   alarms: readonly Period[];
 }
 
-const HEIGHT = 320;
+const HEIGHT = 260;
 const ALARM_HEIGHT = 8;
 
 /** Reads a colour from the stylesheet, so the canvas follows light and dark. */
