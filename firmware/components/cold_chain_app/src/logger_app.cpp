@@ -9,6 +9,7 @@
 #include "esp_mac.h"
 #include "esp_platform/chip_clock.hpp"
 #include "esp_platform/partition_flash.hpp"
+#include "esp_platform/psa_aes_gcm.hpp"
 #include "esp_platform/psa_sha256.hpp"
 #include "esp_pm.h"
 #include "esp_system.h"
@@ -119,6 +120,7 @@ void RunLogger(LoggerBoard& board) {
     static esp_platform::PartitionFlash records(Partition(0x40, "records"));
     static esp_platform::PartitionFlash trip_flash(Partition(0x42, "trips"));
     static esp_platform::PartitionFlash calibration_flash(Partition(0x41, "calib"));
+    static esp_platform::PartitionFlash key_flash(Partition(0x43, "radio"));
     static esp_platform::ChipClock clock;
     static esp_platform::ChipTimer timer;
 
@@ -134,17 +136,22 @@ void RunLogger(LoggerBoard& board) {
 
     static RecordLog log(records, esp_platform::PsaSha256);
     static TripKeeper trips(trip_flash, log, esp_platform::PsaSha256);
-    static RecordSender sender(log, radio, timer, LoraSettings{});
+    static RadioKeys keys(key_flash, esp_platform::PsaSha256);
+    if (!keys.Load()) {
+        ESP_LOGE(kTag, "the radio key can't be read, so nothing is sent");
+    }
+    static DeviceSeal seal(keys, esp_platform::PsaAes256Gcm());
+    static RecordSender sender(log, radio, seal, timer, LoraSettings{});
     static CalibrationStore calibrations(calibration_flash, esp_platform::PsaSha256);
     static GuardedPredictor predictor(board.Model(), model_note);
-    static Logger logger({load, air, numbers.load, board.ProbeDelay(), log, trips, sender,
-                          calibrations, predictor});
     static SignalsTask signals(board);
+    static Logger logger({load, air, numbers.load, board.ProbeDelay(), log, trips, sender,
+                          calibrations, predictor, signals.Lid(), board.Battery()});
     static Device device({logger, log, trips, sender, predictor, clock, display, signals,
-                          DeviceId(), board.IsSimulated()});
+                          signals.Lid(), DeviceId(), board.IsSimulated()});
     static Console console({device, logger, trips, log, sender, predictor, clock, bus,
                             board.ProbeDelay(), load, numbers.load, calibrations,
-                            board.ProbeStore()});
+                            board.ProbeStore(), signals.Lid(), keys, esp_platform::PsaSha256});
 
     ESP_ERROR_CHECK(esp_task_wdt_add(nullptr));
     signals.Start();

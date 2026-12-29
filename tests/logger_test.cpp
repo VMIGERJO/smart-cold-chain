@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "cold_chain/record_receiver.hpp"
+#include "esp_platform/psa_aes_gcm.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_probes.hpp"
@@ -48,14 +49,16 @@ protected:
               air(test.probes, kAirProbe),
               log(test.records, HostSha256),
               trips(test.trip_flash, log, HostSha256),
-              sender(log, test.device_radio, test.waves, LoraSettings{}),
+              seal(test.device_keys, esp_platform::PsaAes256Gcm()),
+              sender(log, test.device_radio, seal, test.waves, LoraSettings{}),
               store(test.calibration_flash, HostSha256),
               logger({load, air, kLoadProbe, test.probes, log, trips, sender, store,
-                      test.predictor}) {}
+                      test.predictor, test.lid, test.battery}) {}
         Ds18b20 load;
         Ds18b20 air;
         RecordLog log;
         TripKeeper trips;
+        DeviceSeal seal;
         RecordSender sender;
         CalibrationStore store;
         Logger logger;
@@ -64,6 +67,10 @@ protected:
     void SetUp() override {
         probes.Add(kLoadProbe, 5);
         probes.Add(kAirProbe, 21);
+        ASSERT_TRUE(device_keys.Load());
+        ASSERT_TRUE(device_keys.Change(TestKey(1), false));
+        ASSERT_TRUE(gateway_keys.Load());
+        ASSERT_TRUE(gateway_keys.Change(TestKey(1), true));
         waves.OnDeviceListens([this] { receiver.Listen(0); });
         Restart();
         ASSERT_EQ(device->logger.Boot(), TripStatus::kNoTrip);
@@ -99,14 +106,20 @@ protected:
     SimulatedFlash records{kSectorSize, 1};  // room for 64 records
     SimulatedFlash trip_flash{2 * kSectorSize, 2};
     SimulatedFlash calibration_flash{kSectorSize, 3};
+    SimulatedFlash device_key_flash{2 * kSectorSize, 6};
+    SimulatedFlash gateway_key_flash{2 * kSectorSize, 7};
+    RadioKeys device_keys{device_key_flash, HostSha256};
+    RadioKeys gateway_keys{gateway_key_flash, HostSha256};
     SimulatedProbes probes{4};
     SimulatedAir waves{LoraSettings{}, 5};
     SimulatedRadio device_radio{waves, SimulatedAir::kDevice};
     SimulatedRadio gateway_radio{waves, SimulatedAir::kGateway};
     Memory memory;
     FakePredictor predictor;
-    RecordReceiver receiver{gateway_radio, waves, memory, HostSha256, LoraSettings{},
-                            MakeTrip().device_id};
+    FakeLid lid;
+    FakeBattery battery;
+    RecordReceiver receiver{gateway_radio, gateway_keys, esp_platform::PsaAes256Gcm(), waves,
+                            memory,        HostSha256,   LoraSettings{}};
     std::unique_ptr<Running> device;
     std::uint32_t minute = 0;
     SendStatus sending = SendStatus::kUpToDate;
@@ -197,6 +210,7 @@ TEST_F(LoggerTest, CC05_DoesNotEraseRecordsThatWereNotSent) {
 
     waves.SetInReach(true);
     Minute(5);
+    Minute(5);  // the lost message used airtime too
     EXPECT_EQ(sending, SendStatus::kUpToDate);
     EXPECT_EQ(device->logger.StartTrip(MakeTrip()), StartStatus::kOk);
     EXPECT_EQ(device->trips.Current().number, 2U);
@@ -274,6 +288,58 @@ TEST_F(LoggerTest, CC08_HasNoForecastWhenTheModelFails) {
     predictor.works = false;
     Minute(5);
     EXPECT_EQ(device->logger.LastForecast(), nullptr);
+}
+
+TEST_F(LoggerTest, CC06_StoresTheLidAndTheBattery) {
+    Start();
+    Minute(5);
+    lid.was_open = true;
+    Minute(5);
+    Minute(5);
+    battery.works = false;
+    Minute(5);
+    Collector stored;
+    ASSERT_EQ(device->log.ForEach(stored), LogStatus::kOk);
+    ASSERT_EQ(stored.records.size(), 4U);
+    EXPECT_EQ(stored.records[0].reading.lid, Lid::kClosed);
+    EXPECT_EQ(stored.records[1].reading.lid, Lid::kOpened);
+    EXPECT_EQ(stored.records[2].reading.lid, Lid::kClosed);
+    EXPECT_EQ(stored.records[2].reading.battery, 206);
+    EXPECT_EQ(stored.records[3].reading.battery, kBatteryNotMeasured);
+}
+
+TEST_F(LoggerTest, CC04_CC10_ALowBatteryWarnsInSilenceAndAfterEverythingElse) {
+    Start();
+    battery.millivolts = 4'300;
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_STREQ(device->logger.Output().text, "OK");
+        Minute(5);
+    }
+    EXPECT_STREQ(device->logger.Output().text, "LOW BATTERY");
+    EXPECT_FALSE(device->logger.Output().sound);
+    EXPECT_FALSE(device->logger.Output().light);
+    predictor.celsius = 900;
+    for (int i = 0; i < 3; ++i) {
+        Minute(7);
+    }
+    EXPECT_STREQ(device->logger.Output().text, "WARM SOON");
+    Minute(9);
+    EXPECT_STREQ(device->logger.Output().text, "TOO WARM");
+    EXPECT_TRUE(device->logger.Output().sound);
+}
+
+TEST_F(LoggerTest, CC04_TheLowBatteryWarningContinuesAfterARestart) {
+    Start();
+    battery.millivolts = 4'300;
+    for (int i = 0; i < 3; ++i) {
+        Minute(5);
+    }
+    Restart();
+    ASSERT_EQ(device->logger.Boot(), TripStatus::kOk);
+    EXPECT_STREQ(device->logger.Output().text, "LOW BATTERY");
+    battery.millivolts = 5'370;
+    Minute(5);
+    EXPECT_STREQ(device->logger.Output().text, "OK");
 }
 
 TEST_F(LoggerTest, CC07_RemembersTheReadingsAfterARestart) {

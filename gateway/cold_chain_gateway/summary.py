@@ -5,7 +5,7 @@ import math
 from collections.abc import Sequence
 from typing import Any
 
-from cold_chain_gateway.records import Alarm, Record, Trip
+from cold_chain_gateway.records import Alarm, Lid, Record, Trip
 
 # The value that is commonly used for medicines, in kJ/mol. Divided by the gas constant it is
 # 10,000 K.
@@ -53,6 +53,38 @@ def _silences(trip: Trip, records: Sequence[Record]) -> list[dict[str, int]]:
     ]
 
 
+def _openings(trip: Trip, records: Sequence[Record]) -> list[dict[str, int]]:
+    """From the last reading before the lid opened to the last one that found it open."""
+    openings: list[dict[str, int]] = []
+    before = trip.unix_seconds
+    was_open = False
+    for record in records:
+        is_open = record.lid == Lid.OPENED
+        if is_open and was_open:
+            openings[-1]["to"] = record.unix_seconds
+        elif is_open:
+            openings.append({"from": before, "to": record.unix_seconds})
+        was_open = is_open
+        before = record.unix_seconds
+    return openings
+
+
+def _lid_and_battery(trip: Trip, records: Sequence[Record]) -> dict[str, Any]:
+    """Empty for a logger that did not store these yet, so that its old reports still match."""
+    if all(record.lid is None for record in records):
+        return {}
+    low_since = None
+    for record in reversed(records):
+        if not record.battery_is_low:
+            break
+        low_since = record.unix_seconds
+    return {
+        "lid_openings": _openings(trip, records),
+        "battery_millivolts": records[-1].battery_millivolts,
+        "battery_low_since": low_since,
+    }
+
+
 def summarise(trip: Trip, records: Sequence[Record]) -> dict[str, Any]:
     loads = [record.load for record in records if record.load is not None]
     return {
@@ -72,6 +104,7 @@ def summarise(trip: Trip, records: Sequence[Record]) -> dict[str, Any]:
         "mean_kinetic_temperature": mean_kinetic_temperature(loads),
         "alarms": _alarms(records),
         "silences": _silences(trip, records),
+        **_lid_and_battery(trip, records),
     }
 
 

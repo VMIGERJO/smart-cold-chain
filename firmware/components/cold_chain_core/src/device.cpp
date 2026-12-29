@@ -67,7 +67,8 @@ void Device::Minute() {
     stored_ = parts_.logger.Store();
     parts_.logger.Send();
     const std::uint32_t told = parts_.sender.TakeTime();
-    // Messages are not signed, so a clock that runs is never changed by one.
+    // Only a clock that lost the time takes it from the gateway. A clock that runs stays as it is, so
+    // that a computer with a wrong time can't move the records.
     if (told != 0 && !parts_.clock.IsSet()) {
         parts_.clock.Set(told);
     }
@@ -81,6 +82,9 @@ void Device::Second() {
     if (screen_ != Screen::kReading && trip_ != TripStatus::kNoTrip &&
         ++menu_seconds_ >= kMenuSeconds) {
         screen_ = Screen::kReading;
+        Show();
+    }
+    if (parts_.lid.IsOpen() != lid_shown_) {
         Show();
     }
     parts_.display.KeepAlive();
@@ -166,6 +170,7 @@ std::uint32_t Device::NotSent() const {
 void Device::Show() {
     Picture picture;
     const std::uint32_t not_sent = NotSent();
+    lid_shown_ = parts_.lid.IsOpen();
     switch (screen_) {
         case Screen::kReading: {
             ReadingFacts facts;
@@ -174,6 +179,8 @@ void Device::Show() {
             facts.trip = trip_ == TripStatus::kOk ? &parts_.trips.Current() : nullptr;
             facts.not_sent = not_sent;
             facts.stored = stored_;
+            facts.lid_is_open = lid_shown_;
+            facts.is_paired = parts_.sender.HasKey();
             facts.clock_is_set = parts_.clock.IsSet();
             facts.forecast_is_off = parts_.predictor.IsOff();
             DrawReading(picture, facts);

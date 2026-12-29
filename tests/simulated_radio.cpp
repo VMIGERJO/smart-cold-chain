@@ -14,6 +14,9 @@ bool SimulatedAir::Send(Side from, const cold_chain::Message& message) {
     const std::uint32_t airtime = cold_chain::AirtimeMicros(lora_, message.size);
     transmissions_.push_back({from, now_micros_, airtime});
     now_micros_ += airtime;
+    if (listener_) {
+        listener_(message);
+    }
     if (!in_reach_ || Happens(loss_)) {
         return true;
     }

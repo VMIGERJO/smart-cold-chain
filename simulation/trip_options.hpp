@@ -25,6 +25,7 @@ struct TripOptions {
     Periods out_of_reach;
     Periods power_off;
     Periods probe_out;
+    Periods battery_low;
 
     // Returns false for an option that is not about the trip.
     bool Read(const std::string& name, const std::string& value);
@@ -32,6 +33,8 @@ struct TripOptions {
 
     // The temperature around the box.
     double Air(std::uint32_t minute) const;
+    // The voltage of the battery pack.
+    double Battery(std::uint32_t minute) const;
 };
 
 bool During(const TripOptions::Periods& periods, std::uint32_t minute);

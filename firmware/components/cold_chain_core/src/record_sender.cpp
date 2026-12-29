@@ -10,6 +10,9 @@ void RecordSender::SetTrip(const Trip& trip, const Digest& hash) {
 }
 
 SendStatus RecordSender::Run() {
+    if (!seal_.HasKey()) {
+        return SendStatus::kNoKey;
+    }
     while (true) {
         Message message;
         if (gateway_known_) {
@@ -44,21 +47,26 @@ SendStatus RecordSender::Run() {
 }
 
 SendStatus RecordSender::Exchange(const Message& message) {
-    if (!duty_cycle_.Take(AirtimeMicros(lora_, message.size), clock_.NowMicros())) {
+    if (!duty_cycle_.Take(AirtimeMicros(lora_, message.size + kSealedSize), clock_.NowMicros())) {
         return SendStatus::kNoAirtime;
     }
-    if (!radio_.Send(message)) {
+    Message sealed;
+    if (!seal_.Seal(message, sealed)) {
+        return SendStatus::kSealError;
+    }
+    if (!radio_.Send(sealed)) {
         return SendStatus::kRadioError;
     }
     // The answer takes this long to arrive. The rest is time for the gateway to store the records.
     constexpr std::uint32_t kGatewayMs = 300;
     constexpr std::uint32_t kMicrosPerMs = 1000;
     const std::uint32_t answer_ms =
-        AirtimeMicros(lora_, Encode(Confirmation{}).size) / kMicrosPerMs + 1;
+        AirtimeMicros(lora_, Encode(Confirmation{}).size + kSealedAnswerSize) / kMicrosPerMs + 1;
+    Message sealed_answer;
     Message answer;
     Confirmation confirmation;
-    if (!radio_.Receive(answer, answer_ms + kGatewayMs) || !Decode(answer, confirmation) ||
-        confirmation.device_id != trip_.device_id) {
+    if (!radio_.Receive(sealed_answer, answer_ms + kGatewayMs) ||
+        !seal_.Open(sealed_answer, answer) || !Decode(answer, confirmation)) {
         return SendStatus::kNoAnswer;
     }
     if (confirmation.unix_seconds != 0) {
@@ -97,7 +105,6 @@ SendStatus RecordSender::Follow(const Confirmation& confirmation) {
 }
 
 LogStatus RecordSender::Collect(RecordsMessage& out) {
-    out.device_id = trip_.device_id;
     out.expected = confirmed_.next_sequence;
     LogCursor cursor = confirmed_;
     while (out.count < kRecordsPerMessage) {

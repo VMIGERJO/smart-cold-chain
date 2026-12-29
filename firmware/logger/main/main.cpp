@@ -3,6 +3,7 @@
 #include "cold_chain/logger_app.hpp"
 #include "cold_chain/model_predictor.hpp"
 #include "driver/gpio.h"
+#include "esp_platform/adc_battery.hpp"
 #include "esp_platform/chip_clock.hpp"
 #include "esp_platform/gpio_wire_pin.hpp"
 #include "esp_platform/nvs_probe_numbers.hpp"
@@ -14,11 +15,15 @@ using namespace cold_chain;
 
 namespace {
 
+constexpr gpio_num_t kBattery = GPIO_NUM_1;  // half the voltage of the pack
 constexpr gpio_num_t kProbes = GPIO_NUM_2;
 constexpr gpio_num_t kDisplaySelect = GPIO_NUM_3;
 constexpr gpio_num_t kButton = GPIO_NUM_4;  // to ground while pressed
 constexpr gpio_num_t kLight = GPIO_NUM_5;
 constexpr gpio_num_t kBuzzer = GPIO_NUM_6;
+// To ground while the lid is closed. The pin where the serial console would listen, but nobody types
+// there: commands come over USB.
+constexpr gpio_num_t kLid = GPIO_NUM_44;
 
 class XiaoBoard : public LoggerBoard {
 public:
@@ -31,12 +36,14 @@ public:
             ESP_ERROR_CHECK(gpio_config(&config));
             gpio_sleep_sel_dis(pin);  // keep the level while the chip sleeps
         }
-        gpio_config_t config{};
-        config.pin_bit_mask = 1ULL << kButton;
-        config.mode = GPIO_MODE_INPUT;
-        config.pull_up_en = GPIO_PULLUP_ENABLE;
-        ESP_ERROR_CHECK(gpio_config(&config));
-        gpio_sleep_sel_dis(kButton);
+        for (const gpio_num_t pin : {kButton, kLid}) {
+            gpio_config_t config{};
+            config.pin_bit_mask = 1ULL << pin;
+            config.mode = GPIO_MODE_INPUT;
+            config.pull_up_en = GPIO_PULLUP_ENABLE;
+            ESP_ERROR_CHECK(gpio_config(&config));
+            gpio_sleep_sel_dis(pin);
+        }
     }
 
     bool IsSimulated() const override { return false; }
@@ -47,12 +54,14 @@ public:
     DisplayPort& Display() override { return display_; }
     LineChannel& Cable() override { return usb_; }
     Predictor& Model() override { return model_; }
+    BatteryGauge& Battery() override { return battery_; }
 
     void SetAlarmPins(const AlarmPins& pins) override {
         gpio_set_level(kBuzzer, pins.buzzer ? 1 : 0);
         gpio_set_level(kLight, pins.light ? 1 : 0);
     }
     bool ButtonIsDown() override { return gpio_get_level(kButton) == 0; }
+    bool LidContact() override { return gpio_get_level(kLid) == 0; }
 
 private:
     esp_platform::GpioWirePin probe_pin_{kProbes};
@@ -61,6 +70,7 @@ private:
     BoardRadioHal radio_;
     esp_platform::SpiDisplayPort display_{kBoardSpi, kDisplaySelect};
     esp_platform::UsbLines usb_;
+    esp_platform::AdcBattery battery_{kBattery};
     ModelPredictor model_{esp_platform::PsaSha256};
 };
 

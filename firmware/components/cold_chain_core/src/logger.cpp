@@ -11,10 +11,12 @@ public:
         const Reading& reading = record.reading;
         alarm = reading.alarm;
         unix_seconds = reading.unix_seconds;
+        battery_is_low = reading.battery_is_low;
         history_.Add(reading.unix_seconds, reading.load, reading.air);
     }
     Alarm alarm = Alarm::kNone;
     std::uint32_t unix_seconds = 0;
+    bool battery_is_low = false;
 
 private:
     History& history_;
@@ -42,6 +44,9 @@ TripStatus Logger::OpenTrip() {
     }
     alarms_ = AlarmMonitor(parts_.trips.Current().limits);
     alarms_.Resume(last.alarm);
+    if (last.battery_is_low) {
+        battery_.Resume(true);
+    }
     last_stored_seconds_ = last.unix_seconds;
     warner_ = ForecastWarner(parts_.trips.Current().limits, {});
     parts_.sender.SetTrip(parts_.trips.Current(), parts_.trips.Hash());
@@ -63,9 +68,13 @@ const Reading& Logger::Measure(std::uint32_t unix_seconds, bool clock_was_set) {
     reading_.unix_seconds = unix_seconds;
     reading_.clock_was_set = clock_was_set;
     reading_.device_id = parts_.trips.Current().device_id;
+    // The battery first, while the radio has been quiet for a minute. The lid last, because the
+    // switch needs a moment after a start.
+    battery_.Measure(parts_.battery, reading_);
     MeasureTemperatures(parts_.load, parts_.air, parts_.delay, reading_);
     reading_.load = Correct(reading_.load, calibration_);
     reading_.alarm = on_trip_ ? alarms_.Update(reading_.load) : Alarm::kNone;
+    reading_.lid = parts_.lid.Take();
     history_.Add(unix_seconds, reading_.load, reading_.air);
     return reading_;
 }
@@ -105,6 +114,9 @@ Signals Logger::Output() const {
     Signals signals = alarms_.Output();
     switch (CurrentWarning()) {
         case Warning::kNone:
+            if (alarms_.Current() == Alarm::kNone && battery_.IsLow()) {
+                signals.text = "LOW BATTERY";
+            }
             break;
         case Warning::kColdSoon:
             signals.text = "COLD SOON";

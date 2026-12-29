@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "cold_chain/pairing.hpp"
+
 namespace cold_chain {
 namespace {
 
@@ -36,6 +38,7 @@ void Console::Execute(const char* line, Reply& reply) {
     unsigned long long number = 0;
     double celsius = 0;
     int end = 0;
+    PairingReply pairing{};
     const auto whole = [&] { return line[end] == '\0'; };
 
     if (std::strcmp(line, "status") == 0) {
@@ -56,6 +59,8 @@ void Console::Execute(const char* line, Reply& reply) {
         MeasurePoint(static_cast<std::size_t>(number - 1), celsius, reply);
     } else if (std::strcmp(line, "calibrate") == 0) {
         Calibrate(reply);
+    } else if (ExecutePairing(line, parts_.keys, false, parts_.sha256, pairing)) {
+        Print(reply, "%s", pairing.data());
     } else {
         Print(reply, "%s", "unknown command");
     }
@@ -63,13 +68,17 @@ void Console::Execute(const char* line, Reply& reply) {
 
 void Console::Status(Reply& reply) {
     const LogSummary summary = parts_.log.Summary();
-    Print(reply, "trip %lu records %lu confirmed %lu torn %lu damaged %lu clock %s forecast %s",
+    Print(reply,
+          "trip %lu records %lu confirmed %lu torn %lu damaged %lu clock %s forecast %s lid %s "
+          "battery %.2f radio %s",
           static_cast<unsigned long>(parts_.trips.Current().number),
           static_cast<unsigned long>(summary.records),
           static_cast<unsigned long>(parts_.sender.ConfirmedUpTo()),
           static_cast<unsigned long>(summary.torn_slots),
           static_cast<unsigned long>(summary.damaged_slots), parts_.clock.IsSet() ? "set" : "unset",
-          parts_.predictor.IsOff() ? "off" : "on");
+          parts_.predictor.IsOff() ? "off" : "on", parts_.lid.IsOpen() ? "open" : "closed",
+          parts_.device.LastReading().battery * kBatteryStepMillivolts / 1000.0,
+          parts_.keys.HasKey() ? "paired" : "unpaired");
 }
 
 void Console::Remember(bool load, Reply& reply) {

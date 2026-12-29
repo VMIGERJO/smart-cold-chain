@@ -83,7 +83,7 @@ def journey() -> Run:
         *("--minutes", "240", "--profile", "2", "--do", START_BY_BUTTON),
         *("--lid-open", "60-130", "--out-of-reach", "80-150", "--do", "100:press 100"),
         *("--power-off", "170-180", "--power-off", "200-201", "--power-off", "215-216"),
-        *("--do", "239:say status"),
+        *("--battery-low", "225-241", "--do", "239:say status"),
     )
 
 
@@ -107,6 +107,29 @@ def test_cc05_every_reading_arrives(journey: Run) -> None:
     status = journey.values("said")[-1][1]
     assert " damaged 0 " in status
     assert "clock set" in status
+    assert "radio paired" in status
+
+
+def test_cc05_the_logger_was_paired_over_its_cable(journey: Run) -> None:
+    minute, reply = journey.values("said")[0]
+    assert minute == 1
+    assert re.fullmatch(r"ok key [0-9a-f]{8}", reply)
+
+
+def test_cc06_the_opening_of_the_lid_is_in_the_records(journey: Run) -> None:
+    [trip] = trips(journey)
+    [opening] = trip["summary"]["lid_openings"]
+    assert abs(opening["from"] - (START + 59 * 60)) < 120
+    assert abs(opening["to"] - (START + 130 * 60)) < 120
+
+
+def test_cc04_a_low_battery_shows_and_is_in_the_records(journey: Run) -> None:
+    [trip] = trips(journey)
+    summary = trip["summary"]
+    assert summary["battery_millivolts"] == 4200
+    assert abs(summary["battery_low_since"] - (START + 227 * 60)) < 120
+    shown = [minute for minute, value in journey.values("shows") if "LOW BATTERY" in value]
+    assert min(shown) == 227
 
 
 def test_cc06_the_time_is_right_after_a_power_cut(journey: Run) -> None:

@@ -65,7 +65,7 @@ def test_cc05_never_confirms_a_wrong_record(path: Path) -> None:
     trip = example()
     lines = lines_for(trip)
     answers: list[str] = []
-    wrong = lines[2].replace("cc03", "cc02", 1)
+    wrong = lines[2].replace("cc04", "cc02", 1)
     damaged = lines[2][:30] + ("0" if lines[2][30] != "0" else "1") + lines[2][31:]
     sent = [lines[0], lines[1], lines[1], wrong, damaged, "", "hello", lines[2]]
     serve((f"{line}\n" for line in sent), answers.append, Store(path))

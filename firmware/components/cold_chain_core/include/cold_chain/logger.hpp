@@ -3,10 +3,12 @@
 #include <cstdint>
 
 #include "cold_chain/alarm.hpp"
+#include "cold_chain/battery.hpp"
 #include "cold_chain/calibration_store.hpp"
 #include "cold_chain/ds18b20.hpp"
 #include "cold_chain/forecast.hpp"
 #include "cold_chain/history.hpp"
+#include "cold_chain/lid.hpp"
 #include "cold_chain/record_log.hpp"
 #include "cold_chain/record_sender.hpp"
 #include "cold_chain/trip_keeper.hpp"
@@ -35,6 +37,8 @@ public:
         RecordSender& sender;
         CalibrationStore& calibrations;
         Predictor& predictor;
+        LidSensor& lid;
+        BatteryGauge& battery;
     };
 
     // The parts must outlive the logger.
@@ -50,7 +54,7 @@ public:
     // if the gateway has not confirmed them all. Number and limits are filled in.
     StartStatus StartTrip(const Trip& request, bool even_if_not_sent = false);
 
-    // Measures, and updates the alarm. `unix_seconds` counts from power-on if the clock is not set.
+    // Measures the temperatures, the battery and the lid, and updates the alarm. `unix_seconds` counts from power-on if the clock is not set.
     const Reading& Measure(std::uint32_t unix_seconds, bool clock_was_set);
 
     // Stores the last reading. After an error, the next call first looks through the log again.
@@ -68,8 +72,10 @@ public:
     const Forecast* LastForecast() const { return has_forecast_ ? &forecast_ : nullptr; }
     // A warning that a limit is coming. During an alarm there is none, because it has come.
     Warning CurrentWarning() const;
-    // The signals of the alarm. Without one, the text can show a warning, in silence.
+    // The signals of the alarm. Without one, the text can show a warning, in silence: first that a
+    // limit is coming, then that the battery is almost empty.
     Signals Output() const;
+    bool BatteryIsLow() const { return battery_.IsLow(); }
 
     // The time in the last record of this trip when the device started, or 0.
     std::uint32_t LastStoredSeconds() const { return last_stored_seconds_; }
@@ -81,6 +87,7 @@ private:
 
     Parts parts_;
     AlarmMonitor alarms_{Limits{}};
+    BatteryWatch battery_;
     StoredCalibration calibration_;
     Reading reading_;
     History history_;

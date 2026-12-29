@@ -1,8 +1,11 @@
+from dataclasses import replace
+
 import pytest
 
 from cold_chain_gateway.records import (
     Alarm,
     BadDataError,
+    Lid,
     Profile,
     SensorStatus,
     decode_record,
@@ -12,7 +15,8 @@ from cold_chain_gateway.records import (
 from tests.build import DEVICE, START, TripBuilder, example, trip_bytes
 
 # The same bytes as in tests/record_test.cpp and tests/trip_test.cpp, which the C++ code makes.
-CPP_RECORD = bytes.fromhex("cc03010104030201068d326b010000000030de00fffb00000000030003020000")
+CPP_RECORD = bytes.fromhex("cc040d0104030201068d326b010000000030de00fffb00c30000030003020000")
+CPP_RECORD_3 = bytes.fromhex("cc03010104030201068d326b010000000030de00fffb00000000030003020000")
 CPP_TRIP = bytes.fromhex("7c01030204030201068d326b010000000030de006aff58022c01000000000000")
 
 
@@ -25,6 +29,18 @@ def test_cc06_reads_the_record_layout_of_the_device() -> None:
     assert (record.load, record.load_status, record.load_calibration) == (-1025, 0, 0x0203)
     assert (record.air, record.air_status) == (None, SensorStatus.CHECKSUM_ERROR)
     assert record.alarm == Alarm.TOO_COLD
+    assert (record.lid, record.battery_millivolts, record.battery_is_low) == (
+        Lid.OPENED,
+        4875,
+        True,
+    )
+
+
+def test_cc05_still_reads_version_3() -> None:
+    new = decode_record(CPP_RECORD + bytes(32))
+    old = decode_record(CPP_RECORD_3 + bytes(32))
+    assert (old.lid, old.battery_millivolts, old.battery_is_low) == (None, None, False)
+    assert replace(old, lid=new.lid, battery_millivolts=4875, battery_is_low=True) == new
 
 
 def test_cc06_reads_the_trip_layout_of_the_device() -> None:
@@ -53,7 +69,9 @@ def test_refuses_what_is_not_a_trip(data: bytes) -> None:
         decode_trip(data)
 
 
-@pytest.mark.parametrize(("offset", "value"), [(0, 0), (1, 2), (3, 4), (22, 5), (26, 5)])
+@pytest.mark.parametrize(
+    ("offset", "value"), [(0, 0), (1, 2), (1, 5), (2, 7), (3, 4), (22, 5), (26, 5)]
+)
 def test_refuses_what_is_not_a_record(offset: int, value: int) -> None:
     data = bytearray(TripBuilder().add())
     data[offset] = value

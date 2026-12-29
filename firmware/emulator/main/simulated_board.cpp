@@ -77,7 +77,8 @@ void SimulatedBoard::BeforeMinute() {
     double load = 0;
     double air = 0;
     char flags[8]{};
-    if (std::sscanf(answer.c_str(), "%lf %lf %7[-lah]", &load, &air, flags) != 3) {
+    double volts = 0;
+    if (std::sscanf(answer.c_str(), "%lf %lf %lf %7[-laho]", &load, &air, &volts, flags) != 4) {
         throw std::logic_error("the bench answered " + answer);
     }
     const std::string set(flags);
@@ -87,6 +88,8 @@ void SimulatedBoard::BeforeMinute() {
     probes_.SetPlugged(kLoadProbe, !has('l'));
     probes_.SetPlugged(kAirProbe, !has('a'));
     model_.hangs = has('h');
+    battery_.millivolts = static_cast<std::uint32_t>(volts * 1000);
+    lid_is_open_ = has('o');
 
     // The first press comes after the measurement, and the others follow a second apart.
     std::int64_t from = esp_timer_get_time() + 5'000'000;

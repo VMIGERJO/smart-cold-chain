@@ -7,6 +7,7 @@
 #include "cold_chain/radio.hpp"
 #include "cold_chain/radio_message.hpp"
 #include "cold_chain/record.hpp"
+#include "cold_chain/sealed_message.hpp"
 #include "cold_chain/trip.hpp"
 
 namespace cold_chain {
@@ -38,26 +39,22 @@ public:
     virtual std::uint32_t UnixSeconds() { return 0; }
 };
 
-// Waits for the question of a device, so that a gateway needs no setting to know which one it serves.
-// Returns false if none came. The question gets no answer; the device asks again a minute later.
-bool FindDevice(Radio& radio, Sha256 sha256, std::uint32_t timeout_ms, std::uint64_t& device_id);
-
-// The gateway's side of the radio link, for one device (CC-05).
+// The gateway's side of the radio link, for the one device that has the same key (CC-05).
 //
 // It calculates the hash of every record again, and accepts only records that link up with the
 // last one it has. It therefore ends with exactly the records in the device, in order.
 class RecordReceiver {
 public:
-    // The references must outlive the receiver. After a restart it waits until the device tells
-    // which trip it is on.
-    RecordReceiver(Radio& radio, Clock& clock, ReceivedRecords& records, Sha256 sha256,
-                   const LoraSettings& lora, std::uint64_t device_id)
+    // The references must outlive the receiver, and the keys must be loaded. After a restart it waits
+    // until the device tells which trip it is on.
+    RecordReceiver(Radio& radio, RadioKeys& keys, const Aes256Gcm& cipher, Clock& clock,
+                   ReceivedRecords& records, Sha256 sha256, const LoraSettings& lora)
         : radio_(radio),
+          seal_(keys, cipher),
           clock_(clock),
           records_(records),
           sha256_(sha256),
           lora_(lora),
-          device_id_(device_id),
           duty_cycle_(kDutyCyclePermille, clock.NowMicros()) {}
 
     // Waits for one message, saves its records and answers. Returns false if nothing useful came.
@@ -67,15 +64,16 @@ private:
     // Returns false if the message should get no answer.
     bool Handle(const Message& message, Confirmation& answer);
     bool OpenTrip(const Question& question);
-    bool SaveAll(const RecordsMessage& message);
+    bool SaveAll(RecordsMessage& message);
 
     Radio& radio_;
+    GatewaySeal seal_;
     Clock& clock_;
     ReceivedRecords& records_;
     Sha256 sha256_;
     LoraSettings lora_;
-    std::uint64_t device_id_;
     bool open_ = false;
+    std::uint64_t device_id_ = 0;  // of the open trip
     Digest trip_hash_{};
     ReceivedUpTo position_;
     DutyCycle duty_cycle_;

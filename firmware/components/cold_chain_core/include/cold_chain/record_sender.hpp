@@ -7,6 +7,7 @@
 #include "cold_chain/radio.hpp"
 #include "cold_chain/radio_message.hpp"
 #include "cold_chain/record_log.hpp"
+#include "cold_chain/sealed_message.hpp"
 #include "cold_chain/trip.hpp"
 
 namespace cold_chain {
@@ -18,6 +19,8 @@ enum class SendStatus {
     kDisagrees,     // the gateway has other records than this log; nothing was sent
     kRadioError,
     kLogError,
+    kNoKey,         // not paired with a gateway yet, so nothing may be sent
+    kSealError,     // the number of the message could not be stored, or the encryption failed
 };
 
 // The device's side of the radio link: store and forward (CC-05).
@@ -27,9 +30,11 @@ enum class SendStatus {
 class RecordSender {
 public:
     // The references must outlive the sender.
-    RecordSender(RecordLog& log, Radio& radio, Clock& clock, const LoraSettings& lora)
+    RecordSender(RecordLog& log, Radio& radio, DeviceSeal& seal, Clock& clock,
+                 const LoraSettings& lora)
         : log_(log),
           radio_(radio),
+          seal_(seal),
           clock_(clock),
           lora_(lora),
           duty_cycle_(kDutyCyclePermille, clock.NowMicros()) {}
@@ -52,11 +57,13 @@ public:
         return told;
     }
 
+    bool HasKey() const { return seal_.HasKey(); }
+
     // Whether the log can be erased without losing a record that nobody else has.
     bool AllConfirmed() const { return confirmed_.next_sequence == log_.NextSequence(); }
 
 private:
-    // Sends one message and handles the answer. Returns kUpToDate if an answer came.
+    // Encrypts and sends one message, and handles the answer. Returns kUpToDate if an answer came.
     SendStatus Exchange(const Message& message);
     // Moves `confirmed_` to where the gateway says it is.
     SendStatus Follow(const Confirmation& confirmation);
@@ -64,6 +71,7 @@ private:
 
     RecordLog& log_;
     Radio& radio_;
+    DeviceSeal& seal_;
     Clock& clock_;
     LoraSettings lora_;
     Trip trip_;

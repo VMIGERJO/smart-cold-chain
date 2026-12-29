@@ -37,6 +37,7 @@ public:
         WallClock& clock;
         SharpDisplay& display;
         AlarmOutput& alarm;
+        LidSensor& lid;
         std::uint64_t device_id;
         bool simulated;  // noted in every trip
     };
@@ -61,6 +62,9 @@ public:
 
     // The time for a record. Without a clock it counts on from the last stored record.
     std::uint32_t Now();
+
+    // Has no temperature yet before the first minute.
+    const Reading& LastReading() const { return reading_; }
 
     // The alarm, or what else needs attention.
     Signals Output() const;
@@ -88,6 +92,7 @@ private:
     Profile choice_ = Profile::kCold;
     bool start_failed_ = false;
     int menu_seconds_ = 0;
+    bool lid_shown_ = false;  // as open
 };
 
 }  // namespace cold_chain

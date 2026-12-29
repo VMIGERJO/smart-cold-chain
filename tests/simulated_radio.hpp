@@ -34,6 +34,11 @@ public:
     void BreakNextSend() { break_next_send_ = true; }
     void Advance(std::uint64_t micros) { now_micros_ += micros; }
 
+    // Tells someone else about everything that is sent, whether it arrives or not.
+    void OnSend(std::function<void(const cold_chain::Message&)> listener) {
+        listener_ = std::move(listener);
+    }
+
     // What the gateway does while the device listens.
     void OnDeviceListens(std::function<void()> gateway) { gateway_ = std::move(gateway); }
 
@@ -60,6 +65,7 @@ private:
     double corruption_ = 0;
     bool break_next_send_ = false;
     std::function<void()> gateway_;
+    std::function<void(const cold_chain::Message&)> listener_;
     std::optional<cold_chain::Message> arrived_[2];
     std::vector<Transmission> transmissions_;
 };

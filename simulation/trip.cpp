@@ -12,6 +12,8 @@
 #include "cold_chain/host_records.hpp"
 #include "cold_chain/logger.hpp"
 #include "cold_chain/model_predictor.hpp"
+#include "esp_platform/psa_aes_gcm.hpp"
+#include "random_key.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_probes.hpp"
@@ -46,11 +48,22 @@ struct Parts {
           waves(LoraSettings{}, seed + 4) {
         probes.Add(kLoadProbe, 0);
         probes.Add(kAirProbe, 0);
+        const RadioKey key = RandomKey();
+        RadioKeys device_keys(device_key_flash, HostSha256);
+        if (!device_keys.Load() || !device_keys.Change(key, false) || !gateway_keys.Load() ||
+            !gateway_keys.Change(key, true)) {
+            throw std::runtime_error("pairing failed");
+        }
     }
 
     SimulatedFlash records;
     SimulatedFlash trips;
     SimulatedFlash calibrations;
+    SimulatedFlash device_key_flash{2 * kSectorSize, 1};
+    SimulatedFlash gateway_key_flash{2 * kSectorSize, 2};
+    RadioKeys gateway_keys{gateway_key_flash, HostSha256};
+    FakeLid lid;
+    FakeBattery battery;
     SimulatedProbes probes;
     SimulatedAir waves;
     SimulatedRadio device_radio{waves, SimulatedAir::kDevice};
@@ -63,16 +76,24 @@ struct Device {
           air(parts.probes, kAirProbe),
           log(parts.records, HostSha256),
           trips(parts.trips, log, HostSha256),
-          sender(log, parts.device_radio, parts.waves, LoraSettings{}),
+          keys(parts.device_key_flash, HostSha256),
+          seal(keys, esp_platform::PsaAes256Gcm()),
+          sender(log, parts.device_radio, seal, parts.waves, LoraSettings{}),
           calibrations(parts.calibrations, HostSha256),
           predictor(HostSha256),
           logger({load, air, kLoadProbe, parts.probes, log, trips, sender, calibrations,
-                  predictor}) {}
+                  predictor, parts.lid, parts.battery}) {
+        if (!keys.Load()) {
+            throw std::runtime_error("reading the radio key failed");
+        }
+    }
 
     Ds18b20 load;
     Ds18b20 air;
     RecordLog log;
     TripKeeper trips;
+    RadioKeys keys;
+    DeviceSeal seal;
     RecordSender sender;
     CalibrationStore calibrations;
     ModelPredictor predictor;
@@ -96,8 +117,8 @@ void Run(const TripOptions& options) {
         trip.unix_seconds = options.start;
         return trip;
     }();
-    RecordReceiver gateway(parts.gateway_radio, parts.waves, host, HostSha256, LoraSettings{},
-                           request.device_id);
+    RecordReceiver gateway(parts.gateway_radio, parts.gateway_keys, esp_platform::PsaAes256Gcm(),
+                           parts.waves, host, HostSha256, LoraSettings{});
     parts.waves.OnDeviceListens([&gateway] { gateway.Listen(0); });
 
     auto device = std::make_unique<Device>(parts);
@@ -112,6 +133,8 @@ void Run(const TripOptions& options) {
         parts.probes.SetTemperature(kLoadProbe, box.Load());
         parts.probes.SetTemperature(kAirProbe, air);
         parts.probes.SetPlugged(kLoadProbe, !During(options.probe_out, minute));
+        parts.lid.is_open = During(options.lid_open, minute);
+        parts.battery.millivolts = static_cast<std::uint32_t>(options.Battery(minute) * 1000);
         parts.waves.SetInReach(!During(options.out_of_reach, minute));
         const std::uint64_t now = std::uint64_t{minute} * 60'000'000;
         parts.waves.Advance(now > parts.waves.NowMicros() ? now - parts.waves.NowMicros() : 0);

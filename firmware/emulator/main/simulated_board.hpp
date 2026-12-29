@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -10,6 +11,7 @@
 #include "simulated_sx1262.hpp"
 #include "simulated_wire.hpp"
 #include "test_bench.hpp"
+#include "test_support.hpp"
 
 // The same mock chips as in the tests on a laptop, connected to the bench.
 class SimulatedBoard : public cold_chain::LoggerBoard {
@@ -24,8 +26,10 @@ public:
     cold_chain::DisplayPort& Display() override { return display_; }
     cold_chain::LineChannel& Cable() override { return cable_; }
     cold_chain::Predictor& Model() override { return model_; }
+    cold_chain::BatteryGauge& Battery() override { return battery_; }
     void SetAlarmPins(const cold_chain::AlarmPins& pins) override;
     bool ButtonIsDown() override;
+    bool LidContact() override { return !lid_is_open_; }
     void BeforeMinute() override;
 
 private:
@@ -99,6 +103,8 @@ private:
     DisplayWires display_{bench_};
     Keyboard cable_{bench_};
     HangingModel model_;
+    FakeBattery battery_;
+    std::atomic<bool> lid_is_open_{false};
     std::mutex button_mutex_;
     std::deque<ButtonPress> presses_;
 };

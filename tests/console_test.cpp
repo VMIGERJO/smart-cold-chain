@@ -20,7 +20,8 @@ TEST_F(ConsoleTest, RefusesWhatItDoesNotUnderstand) {
     for (const char* line :
          {"", "help", "time", "time x", "time 0", "time -5", "time 4294967296", "time 5 6",
           "trip", "trip 0", "trip 4", "trip 12", "trip 1 erased", "probe", "probe both", "point 1",
-          "point 0 5", "point 4 5", "point 1 500", "point 1 nan", "point 1 5 6", "status "}) {
+          "point 0 5", "point 4 5", "point 1 500", "point 1 nan", "point 1 5 6", "status ",
+          "key", "key 00"}) {
         EXPECT_EQ(Say(line), "unknown command") << line;
     }
     EXPECT_FALSE(clock.set);
@@ -42,7 +43,31 @@ TEST_F(ConsoleTest, TellsWhatTheDeviceIsDoing) {
     Minute();
     Minute();
     EXPECT_EQ(Say("status"),
-              "trip 1 records 2 confirmed 2 torn 0 damaged 0 clock unset forecast on");
+              "trip 1 records 2 confirmed 2 torn 0 damaged 0 clock unset forecast on "
+              "lid closed battery 5.15 radio paired");
+    lid.is_open = true;
+    EXPECT_NE(Say("status").find("lid open"), std::string::npos);
+}
+
+// The hash of 32 bytes of 0x02 starts with 75877bb4.
+TEST_F(ConsoleTest, CC05_TakesARadioKey) {
+    std::string digits;
+    for (int i = 0; i < 32; ++i) {
+        digits += "02";
+    }
+    EXPECT_EQ(Say(("key " + digits + "0").c_str()), "unknown command");
+    EXPECT_EQ(Say(("key g" + digits.substr(1)).c_str()), "unknown command");
+    EXPECT_EQ(device_keys.Key(), TestKey(1));
+    Start();
+    Minute();
+    EXPECT_EQ(Say(("key " + digits).c_str()), "ok key 75877bb4");
+    EXPECT_EQ(device_keys.Key(), TestKey(2));
+    Minute();
+    Minute();
+    EXPECT_EQ(gateway.saved.next_sequence, 0U) << "the gateway still has the old key";
+    device_key_flash.CorruptNextWrite();
+    EXPECT_EQ(Say(("key " + digits).c_str()), "ok key 75877bb4") << "it has this one already";
+    EXPECT_EQ(Say(("key 1" + digits.substr(1)).c_str()), "not saved");
 }
 
 TEST_F(ConsoleTest, CC01_RemembersTheOnlyProbe) {

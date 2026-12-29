@@ -19,6 +19,7 @@ SIMULATION = Path(os.environ.get("COLD_CHAIN_TRIP", ROOT / "build/cold_chain_tri
 MINUTES = 420
 # The lid is open long enough for an alarm, and the power and the radio both fail.
 EVENTS = ("--lid-open", "120-200", "--out-of-reach", "150-215", "--power-off", "260-280")
+BATTERY = ("--battery-low", "400-421")
 
 
 @dataclass
@@ -36,7 +37,7 @@ class Gateway:
 def gateway(tmp_path_factory: pytest.TempPathFactory) -> Gateway:
     folder = tmp_path_factory.mktemp("gateway")
     database = folder / "records.db"
-    command = [str(SIMULATION), "--minutes", str(MINUTES), *EVENTS]
+    command = [str(SIMULATION), "--minutes", str(MINUTES), *EVENTS, *BATTERY]
     assert receive_from(command, database) == 0
     # The next trip of the same device, after its log was erased.
     second = ["--trip-number", "2", "--minutes", "30", "--profile", "3"]
@@ -63,6 +64,11 @@ def test_demo01_the_dashboard_shows_the_whole_trip(gateway: Gateway) -> None:
     alarm = summary["alarms"][0]
     first_warm = next(time for time, load, _ in trip["readings"] if load > 800)
     assert (alarm["kind"], alarm["from"]) == ("too_warm", first_warm)
+    # CC-06: the opening of the lid is in the records. It counts from the reading before it.
+    assert summary["lid_openings"] == [{"from": start + 119 * 60, "to": start + 199 * 60}]
+    # CC-04: three low readings make a warning.
+    assert summary["battery_low_since"] == start + 402 * 60
+    assert summary["battery_millivolts"] == 4200
 
 
 def test_cc02_the_second_trip_has_its_own_limits(gateway: Gateway) -> None:

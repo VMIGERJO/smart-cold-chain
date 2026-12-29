@@ -23,7 +23,10 @@
 
 #include "cold_chain/record_receiver.hpp"
 #include "emulator.hpp"
+#include "esp_platform/psa_aes_gcm.hpp"
+#include "random_key.hpp"
 #include "sha256_host.hpp"
+#include "simulated_flash.hpp"
 #include "simulated_lcd.hpp"
 #include "trip_options.hpp"
 
@@ -85,11 +88,11 @@ std::vector<std::uint8_t> FromHex(const std::string& text) {
     return bytes;
 }
 
-std::string Hex(const Message& message) {
+std::string Hex(const std::uint8_t* bytes, std::size_t size) {
     std::string text;
-    for (std::size_t i = 0; i < message.size; ++i) {
+    for (std::size_t i = 0; i < size; ++i) {
         std::array<char, 3> digits{};
-        std::snprintf(digits.data(), digits.size(), "%02x", message.bytes[i]);
+        std::snprintf(digits.data(), digits.size(), "%02x", bytes[i]);
         text += digits.data();
     }
     return text;
@@ -137,6 +140,14 @@ public:
         if (!log_) {
             throw std::runtime_error("cannot write " + options.log);
         }
+        const RadioKey key = RandomKey();
+        if (!keys_.Load() || !keys_.Change(key, true)) {
+            throw std::runtime_error("the gateway has no key");
+        }
+        receiver_.emplace(radio_, keys_, esp_platform::PsaAes256Gcm(), radio_, records_, HostSha256,
+                          LoraSettings{});
+        // The logger gets the same key over its cable, right after its first measurement.
+        options_.commands[1] = ";say key " + Hex(key.data(), key.size()) + options_.commands[1];
     }
 
     void Run() {
@@ -181,8 +192,12 @@ private:
         if (minute_ == options_.hang) {
             flags += 'h';
         }
+        if (During(trip.lid_open, minute_)) {
+            flags += 'o';
+        }
         std::ostringstream out;
-        out << box_.Load() << ' ' << trip.Air(minute_) << ' ' << flags;
+        out << box_.Load() << ' ' << trip.Air(minute_) << ' ' << trip.Battery(minute_) << ' '
+            << flags;
         const auto commands = options_.commands.find(minute_);
         if (commands != options_.commands.end()) {
             out << commands->second;
@@ -195,7 +210,7 @@ private:
             if (!radio_.to_device) {
                 return "-";
             }
-            const std::string message = Hex(*radio_.to_device);
+            const std::string message = Hex(radio_.to_device->bytes.data(), radio_.to_device->size);
             radio_.to_device.reset();
             return message;
         }
@@ -223,14 +238,7 @@ private:
         message.size = bytes.size();
         std::copy(bytes.begin(), bytes.end(), message.bytes.begin());
         radio_.to_gateway = message;
-        if (receiver_) {
-            receiver_->Listen(0);
-            return;
-        }
-        std::uint64_t device_id = 0;
-        if (FindDevice(radio_, HostSha256, 0, device_id)) {
-            receiver_.emplace(radio_, radio_, records_, HostSha256, LoraSettings{}, device_id);
-        }
+        receiver_->Listen(0);
     }
 
     void Draw(const std::string& bytes) {
@@ -266,6 +274,7 @@ private:
             found += lcd_.Shows(text, 3) ? std::string("[") + text + "]" : "";
         }
         for (const char* text : {"NO READING", "CLOCK NOT SET", "NO FORECAST", "ALL SENT",
+                                 "LOW BATTERY", "LID OPEN", "NOT PAIRED",
                                  "COLD STORAGE", "RED CELLS", "PLATELETS"}) {
             found += lcd_.Shows(text, 2) ? std::string("[") + text + "]" : "";
         }
@@ -287,7 +296,7 @@ private:
         emulator_.PowerOn();
     }
 
-    const Options& options_;
+    Options options_;
     std::ofstream log_;
     std::mt19937 random_;
     CoolBox box_;
@@ -295,6 +304,8 @@ private:
     StandardStreams streams_;
     TripRecords records_{streams_};
     GatewayRadio radio_;
+    SimulatedFlash key_flash_{2 * kSectorSize, 1};
+    RadioKeys keys_{key_flash_, HostSha256};
     std::optional<RecordReceiver> receiver_;
     SimulatedLcd lcd_;
     std::vector<std::uint8_t> drawing_;

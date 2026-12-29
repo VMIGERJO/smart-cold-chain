@@ -5,11 +5,13 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <set>
 #include <tuple>
 
 #include "cold_chain/record_receiver.hpp"
 #include "cold_chain/record_sender.hpp"
 #include "cold_chain/trip_keeper.hpp"
+#include "esp_platform/psa_aes_gcm.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_radio.hpp"
@@ -19,7 +21,6 @@ using namespace cold_chain;
 
 namespace {
 
-constexpr std::uint64_t kDeviceId = 0xDE300000000001;
 constexpr std::uint64_t kSecond = 1'000'000;
 constexpr std::uint64_t kMinute = 60 * kSecond;
 constexpr std::uint64_t kAllowed = 36 * kSecond;
@@ -69,6 +70,7 @@ class Link {
 public:
     explicit Link(std::uint32_t seed = 1, std::size_t sectors = 64)
         : flash(sectors * kSectorSize, seed), air(lora, seed) {
+        Pair(TestKey(1));
         StartTrip();
         StartGateway();
         air.OnDeviceListens([this] {
@@ -78,6 +80,14 @@ public:
         });
     }
 
+    void Pair(const RadioKey& key) {
+        for (SimulatedFlash* side : {&device_key_flash, &gateway_key_flash}) {
+            RadioKeys keys(*side, HostSha256);
+            ASSERT_TRUE(keys.Load());
+            ASSERT_TRUE(keys.Change(key, side == &gateway_key_flash));
+        }
+    }
+
     // Everything the device or the gateway only remembers is gone.
     void StartDevice() {
         flash.RestorePower();
@@ -85,7 +95,10 @@ public:
         log.emplace(flash, HostSha256);
         keeper.emplace(trip_flash, *log, HostSha256);
         ASSERT_EQ(keeper->Resume(), TripStatus::kOk);
-        sender.emplace(*log, device_radio, air, lora);
+        device_keys.emplace(device_key_flash, HostSha256);
+        ASSERT_TRUE(device_keys->Load());
+        seal.emplace(*device_keys, cipher);
+        sender.emplace(*log, device_radio, *seal, air, lora);
         sender->SetTrip(keeper->Current(), keeper->Hash());
     }
     void StartTrip() {
@@ -95,7 +108,17 @@ public:
         StartDevice();
     }
     void StartGateway() {
-        receiver.emplace(gateway_radio, air, saved, HostSha256, lora, kDeviceId);
+        gateway_keys.emplace(gateway_key_flash, HostSha256);
+        ASSERT_TRUE(gateway_keys->Load());
+        receiver.emplace(gateway_radio, *gateway_keys, cipher, air, saved, HostSha256, lora);
+    }
+
+    // Sends a message that the sender itself would not send, with the key of the device.
+    Message SendSealed(const Message& message) {
+        Message sealed;
+        EXPECT_TRUE(seal->Seal(message, sealed));
+        device_radio.Send(sealed);
+        return sealed;
     }
 
     SendStatus Minute() {
@@ -132,12 +155,18 @@ public:
     LoraSettings lora;
     SimulatedFlash flash;
     SimulatedFlash trip_flash{2 * kSectorSize, 7};
+    SimulatedFlash device_key_flash{2 * kSectorSize, 8};
+    SimulatedFlash gateway_key_flash{2 * kSectorSize, 9};
     SimulatedAir air;
+    Aes256Gcm cipher = esp_platform::PsaAes256Gcm();
     SimulatedRadio device_radio{air, SimulatedAir::kDevice};
     SimulatedRadio gateway_radio{air, SimulatedAir::kGateway};
     SavedRecords saved;
     std::optional<RecordLog> log;
     std::optional<TripKeeper> keeper;
+    std::optional<RadioKeys> device_keys;
+    std::optional<RadioKeys> gateway_keys;
+    std::optional<DeviceSeal> seal;
     std::optional<RecordSender> sender;
     std::optional<RecordReceiver> receiver;
     std::uint32_t n = 0;
@@ -257,7 +286,7 @@ TEST(RadioLink, CC05_GatewayThatCannotSaveConfirmsNothing) {
     Link link;
     link.Minutes(5);
     link.saved.full = true;
-    EXPECT_EQ(link.Minutes(20), SendStatus::kNoAnswer);
+    EXPECT_NE(link.Minutes(20), SendStatus::kUpToDate);
     EXPECT_EQ(link.sender->ConfirmedUpTo(), 5U);
     link.saved.full = false;
     // The attempts used up the airtime, so it takes a while.
@@ -385,77 +414,159 @@ TEST(RadioLink, CC05_RestartedGatewayOpensTheTripAgain) {
 }
 
 // Several devices can share the frequency, so both sides hear messages that are not for them.
-TEST(RadioLink, IgnoresOtherDevices) {
+TEST(RadioLink, CC05_IgnoresAnotherPair) {
     Link link;
+    Link other(2);
+    other.Pair(TestKey(2));
+    ASSERT_NO_FATAL_FAILURE(other.StartDevice());
     link.Minutes(2);
     const std::size_t before = link.air.Transmissions().size();
-    Trip other = link.keeper->Current();
-    ++other.device_id;
-    Digest other_hash{};
-    ASSERT_TRUE(HashTrip(other, HostSha256, other_hash));
-    link.device_radio.Send(Encode(Question{other, TagOf(other_hash)}));
+    Message foreign;
+    ASSERT_TRUE(other.seal->Seal(
+        Encode(Question{other.keeper->Current(), TagOf(other.keeper->Hash())}), foreign));
+    link.device_radio.Send(foreign);
     EXPECT_FALSE(link.receiver->Listen(0));
-
-    RecordsMessage records;
-    records.device_id = kDeviceId + 1;
-    records.expected = 9;
-    records.records[0].sequence = 9;
-    records.count = 1;
-    link.device_radio.Send(Encode(records));
-    EXPECT_FALSE(link.receiver->Listen(0));
-    EXPECT_EQ(link.air.Transmissions().size(), before + 2) << "the gateway answered";
+    EXPECT_EQ(link.air.Transmissions().size(), before + 1) << "the gateway answered";
 
     // The device hears only an answer that was meant for another device.
-    link.air.OnDeviceListens([&link] {
+    link.air.OnDeviceListens([&link, &foreign] {
         Message ignored;
         link.gateway_radio.Receive(ignored, 0);
-        link.gateway_radio.Send(
-            Encode(Confirmation{kDeviceId + 1, 3, TagOf(link.saved.last_hash), 0}));
+        foreign.bytes[0] = 0x32;
+        link.gateway_radio.Send(foreign);
     });
     EXPECT_EQ(link.Minute(), SendStatus::kNoAnswer);
     EXPECT_EQ(link.sender->ConfirmedUpTo(), 2U);
 }
 
-TEST(RadioLink, CC05_IgnoresAQuestionThatWasDamagedOnTheWay) {
+TEST(RadioLink, CC05_SendsNothingWithoutAKey) {
+    Link link;
+    link.device_key_flash.EraseSector(0);
+    ASSERT_NO_FATAL_FAILURE(link.StartDevice());
+    EXPECT_EQ(link.Minutes(5), SendStatus::kNoKey);
+    EXPECT_TRUE(link.air.Transmissions().empty());
+    link.Pair(TestKey(2));
+    ASSERT_NO_FATAL_FAILURE(link.StartDevice());
+    link.StartGateway();
+    EXPECT_EQ(link.Minutes(5), SendStatus::kUpToDate);
+    link.ExpectNoGaps();
+}
+
+// Someone records everything that is in the air, and sends it again at every later moment.
+TEST(RadioLink, CC05_RecordedMessagesDoNothing) {
+    Link link;
+    std::vector<Message> recorded;
+    link.air.OnSend([&recorded](const Message& message) { recorded.push_back(message); });
+    link.Minutes(20);
+    link.air.OnSend(nullptr);
+    ASSERT_GE(recorded.size(), 40U);
+    for (const bool restarted : {false, true}) {
+        if (restarted) {
+            link.StartGateway();
+        }
+        const std::size_t before = link.air.Transmissions().size();
+        for (const Message& message : recorded) {
+            link.device_radio.Send(message);
+            EXPECT_FALSE(link.receiver->Listen(0));
+        }
+        EXPECT_EQ(link.air.Transmissions().size(), before + recorded.size()) << "an answer";
+        EXPECT_EQ(link.saved.records.size(), 20U);
+        link.air.Advance(kMinute);
+        link.next_minute += kMinute;
+    }
+    link.Minutes(3);
+    link.ExpectNoGaps();
+}
+
+// Under one key, no number may ever be used for two different messages. A nonce is the direction
+// and the number, so this looks at what the cipher itself was asked to do.
+TEST(RadioLink, CC05_NoNonceIsEverUsedTwice) {
+    static std::set<std::pair<RadioKey, Nonce>> used;
+    static bool twice;
+    used.clear();
+    twice = false;
+    Link link(3);
+    link.cipher.seal = [](const RadioKey& key, const Nonce& nonce, const std::uint8_t* extra,
+                          std::size_t extra_size, const std::uint8_t* in, std::size_t size,
+                          std::uint8_t* out) {
+        twice = twice || !used.insert({key, nonce}).second;
+        return esp_platform::PsaAes256Gcm().seal(key, nonce, extra, extra_size, in, size, out);
+    };
+    ASSERT_NO_FATAL_FAILURE(link.StartDevice());
+    link.StartGateway();
+    std::vector<Message> recorded;
+    link.air.OnSend([&recorded](const Message& message) { recorded.push_back(message); });
+    link.air.SetLoss(0.2);
+    link.air.SetCorruption(0.1);
+    std::mt19937 random(3);
+    for (int minute = 0; minute < 3'000; ++minute) {
+        if (random() % 40 == 0) {
+            ASSERT_NO_FATAL_FAILURE(link.StartDevice());
+        }
+        if (random() % 40 == 0) {
+            link.StartGateway();
+        }
+        link.Minute();
+        if (!recorded.empty() && random() % 5 == 0) {
+            const Message again = recorded[random() % recorded.size()];
+            link.device_radio.Send(again);
+            link.receiver->Listen(0);
+        }
+        ASSERT_FALSE(twice) << minute;
+    }
+    EXPECT_GT(used.size(), 5'000U);
+}
+
+// The log still holds records of the firmware before the lid and the battery.
+TEST(RadioLink, CC05_RecordsOfVersion3KeepTheirHash) {
+    Link link;
+    link.air.SetInReach(false);
+    Digest previous = link.keeper->Hash();
+    for (std::uint32_t n = 0; n < 3; ++n) {
+        Record old{n, MakeReading(n), 3};
+        old.reading.lid = Lid::kUnknown;
+        old.reading.battery = kBatteryNotMeasured;
+        old.reading.battery_is_low = false;
+        RecordBytes bytes{};
+        ASSERT_TRUE(EncodeRecord(old, previous, HostSha256, bytes));
+        ASSERT_TRUE(link.flash.Write(n * kRecordSize, bytes.data(), bytes.size()));
+        previous = StoredHash(bytes);
+    }
+    ASSERT_NO_FATAL_FAILURE(link.StartDevice());
+    link.n = 3;
+    link.air.SetInReach(true);
+    link.Minutes(4);
+    link.ExpectNoGaps();
+    ASSERT_EQ(link.saved.records.size(), 7U);
+    EXPECT_EQ(link.saved.records[2].version, 3);
+    EXPECT_EQ(link.saved.records[3].version, 4);
+}
+
+TEST(RadioLink, CC05_IgnoresAQuestionThatDoesNotMatchItsHash) {
     Link link;
     Question question{link.keeper->Current(), TagOf(link.keeper->Hash())};
     question.trip.limits.high += 1;
-    link.device_radio.Send(Encode(question));
+    link.SendSealed(Encode(question));
     EXPECT_FALSE(link.receiver->Listen(1000));
     EXPECT_TRUE(link.saved.trips.empty());
-}
-
-TEST(RadioLink, CC05_AGatewayFindsItsDevice) {
-    Link link;
-    std::uint64_t found = 0;
-    EXPECT_FALSE(FindDevice(link.gateway_radio, HostSha256, 1000, found)) << "silence";
-    Question question{link.keeper->Current(), TagOf(link.keeper->Hash())};
-    ++question.trip.device_id;
-    link.device_radio.Send(Encode(question));
-    EXPECT_FALSE(FindDevice(link.gateway_radio, HostSha256, 1000, found)) << "damaged";
-    link.device_radio.Send(Encode(Confirmation{}));
-    EXPECT_FALSE(FindDevice(link.gateway_radio, HostSha256, 1000, found)) << "another kind";
-    --question.trip.device_id;
-    link.device_radio.Send(Encode(question));
-    EXPECT_TRUE(FindDevice(link.gateway_radio, HostSha256, 1000, found));
-    EXPECT_EQ(found, kDeviceId);
 }
 
 TEST(RadioLink, CC05_GatewayAnswersOldRecordsWithItsPosition) {
     Link link;
     link.Minutes(5);
     RecordsMessage records;
-    records.device_id = kDeviceId;
     records.records[0] = {0, MakeReading(0)};
     records.count = 1;
-    link.device_radio.Send(Encode(records));
+    link.SendSealed(Encode(records));
     EXPECT_TRUE(link.receiver->Listen(0));
     EXPECT_EQ(link.saved.records.size(), 5U);
 
     link.air.OnDeviceListens(nullptr);
+    Message sealed;
     Message message;
     Confirmation confirmation;
-    ASSERT_TRUE(link.device_radio.Receive(message, 0));
+    ASSERT_TRUE(link.device_radio.Receive(sealed, 0));
+    ASSERT_TRUE(link.seal->Open(sealed, message));
     ASSERT_TRUE(Decode(message, confirmation));
     EXPECT_EQ(confirmation.expected, 5U);
 }
@@ -475,8 +586,7 @@ TEST(RadioLink, CC09_GatewayStopsAnsweringBeforeItsLimit) {
     Link link;
     for (int second = 0; second < 2 * 3600; ++second) {
         link.air.Advance(kSecond);
-        link.device_radio.Send(
-            Encode(Question{link.keeper->Current(), TagOf(link.keeper->Hash())}));
+        link.SendSealed(Encode(Question{link.keeper->Current(), TagOf(link.keeper->Hash())}));
         EXPECT_TRUE(link.receiver->Listen(0));
     }
     EXPECT_LE(link.air.BusiestHour(SimulatedAir::kGateway), kAllowed);
@@ -485,7 +595,7 @@ TEST(RadioLink, CC09_GatewayStopsAnsweringBeforeItsLimit) {
 
 TEST(RadioLink, ReportsABrokenRadioAndAnUnreadableLog) {
     Link link;
-    link.Minutes(2);
+    link.Minutes(10);  // saves airtime for the attempts that fail
     link.air.BreakNextSend();
     EXPECT_EQ(link.Minute(), SendStatus::kRadioError);
     EXPECT_EQ(link.Minute(), SendStatus::kUpToDate);

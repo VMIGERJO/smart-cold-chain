@@ -66,6 +66,10 @@ void DrawReading(Picture& picture, const ReadingFacts& facts) {
     }
     if (facts.stored != LogStatus::kOk) {
         BottomLine(picture, 2, facts.stored == LogStatus::kFull ? "MEMORY FULL" : "NOT STORED");
+    } else if (facts.lid_is_open) {
+        BottomLine(picture, 2, "LID OPEN");
+    } else if (!facts.is_paired) {
+        BottomLine(picture, 2, "NOT PAIRED");
     } else if (!facts.clock_is_set) {
         BottomLine(picture, 2, "CLOCK NOT SET");
     } else if (facts.forecast_is_off) {

@@ -2,31 +2,22 @@
 
 namespace cold_chain {
 
-bool FindDevice(Radio& radio, Sha256 sha256, std::uint32_t timeout_ms, std::uint64_t& device_id) {
-    Message message;
-    Question question;
-    Digest hash{};
-    if (!radio.Receive(message, timeout_ms) || !Decode(message, question) ||
-        !HashTrip(question.trip, sha256, hash) || TagOf(hash) != question.trip_tag) {
-        return false;
-    }
-    device_id = question.trip.device_id;
-    return true;
-}
-
 bool RecordReceiver::Listen(std::uint32_t timeout_ms) {
+    Message sealed;
     Message message;
     Confirmation confirmation;
-    if (!radio_.Receive(message, timeout_ms) || !Handle(message, confirmation)) {
+    if (!radio_.Receive(sealed, timeout_ms) || !seal_.Open(sealed, message) ||
+        !Handle(message, confirmation)) {
         return false;
     }
-    confirmation.device_id = device_id_;
     confirmation.expected = position_.next_sequence;
     confirmation.last_tag = TagOf(position_.last_hash);
     const Message answer = Encode(confirmation);
     // Without airtime the device gets no answer. It then asks again later.
-    if (duty_cycle_.Take(AirtimeMicros(lora_, answer.size), clock_.NowMicros())) {
-        radio_.Send(answer);
+    if (duty_cycle_.Take(AirtimeMicros(lora_, answer.size + kSealedAnswerSize),
+                         clock_.NowMicros()) &&
+        seal_.Seal(answer, sealed)) {
+        radio_.Send(sealed);
     }
     return true;
 }
@@ -34,7 +25,7 @@ bool RecordReceiver::Listen(std::uint32_t timeout_ms) {
 bool RecordReceiver::Handle(const Message& message, Confirmation& answer) {
     Question question;
     if (Decode(message, question)) {
-        if (question.trip.device_id != device_id_ || !OpenTrip(question)) {
+        if (!OpenTrip(question) || !seal_.Remember()) {
             return false;
         }
         // Only here, because a device asks a question after every start.
@@ -42,7 +33,7 @@ bool RecordReceiver::Handle(const Message& message, Confirmation& answer) {
         return true;
     }
     RecordsMessage records;
-    if (!open_ || !Decode(message, records) || records.device_id != device_id_) {
+    if (!open_ || !Decode(message, records)) {
         return false;
     }
     // For another position, the answer tells the device where to continue.
@@ -60,11 +51,12 @@ bool RecordReceiver::OpenTrip(const Question& question) {
     ReceivedUpTo position{0, hash};
     open_ = records_.Open(question.trip, hash, position);
     trip_hash_ = hash;
+    device_id_ = question.trip.device_id;
     position_ = position;
     return open_;
 }
 
-bool RecordReceiver::SaveAll(const RecordsMessage& message) {
+bool RecordReceiver::SaveAll(RecordsMessage& message) {
     const bool gap = message.records[0].sequence != message.expected;
     const Digest before = gap ? message.previous : position_.last_hash;
 
@@ -74,6 +66,7 @@ bool RecordReceiver::SaveAll(const RecordsMessage& message) {
     Digest last = before;
     for (std::size_t i = 0; i < message.count; ++i) {
         previous[i] = last;
+        message.records[i].reading.device_id = device_id_;
         if (!EncodeRecord(message.records[i], last, sha256_, encoded[i])) {
             return false;
         }

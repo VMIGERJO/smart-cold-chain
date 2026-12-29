@@ -26,7 +26,37 @@ def test_counts_what_happened() -> None:
         "mean_kinetic_temperature": summary["mean_kinetic_temperature"],
         "alarms": [{"kind": "too_warm", "from": START + 4 * 60, "to": START + 7 * 60}],
         "silences": [{"from": START + 7 * 60, "to": START + 9 * 60}],
+        "lid_openings": [],
+        "battery_millivolts": 5150,
+        "battery_low_since": None,
     }
+
+
+def test_cc06_lists_when_the_lid_was_open() -> None:
+    trip = TripBuilder()
+    for flags in (5, 3, 3, 5, 5, 3):  # 5: opened since the reading before
+        trip.add(flags=flags)
+    assert summary_of(trip)["lid_openings"] == [
+        {"from": START, "to": START + 60},
+        {"from": START + 3 * 60, "to": START + 5 * 60},
+    ]
+
+
+def test_cc04_says_since_when_the_battery_is_low() -> None:
+    trip = TripBuilder()
+    for flags, battery in ((3, 206), (11, 170), (3, 214), (11, 172), (11, 0)):
+        trip.add(flags=flags, battery=battery)
+    summary = summary_of(trip)
+    assert summary["battery_low_since"] == START + 4 * 60
+    assert summary["battery_millivolts"] is None
+
+
+def test_cc05_a_trip_of_older_firmware_keeps_its_summary() -> None:
+    trip = TripBuilder()
+    trip.add(version=3, flags=1, battery=0)
+    assert "lid_openings" not in summary_of(trip)
+    trip.add()  # the logger got new firmware on the way
+    assert summary_of(trip)["battery_millivolts"] == 5150
 
 
 def test_an_alarm_that_is_still_on_has_no_end() -> None:

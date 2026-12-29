@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "hex.hpp"
+
 namespace cold_chain {
 namespace {
 
@@ -10,8 +12,6 @@ namespace {
 constexpr std::uint32_t kAnswerMs = 100;
 // Lines that are not the answer, such as an old one, are skipped up to this number.
 constexpr int kOtherLines = 5;
-
-constexpr char kDigits[] = "0123456789abcdef";
 
 void Add(Line& line, const char* text) {
     for (; *text != '\0' && line.size < line.text.size(); ++text) {
@@ -23,16 +23,9 @@ template <std::size_t Size>
 void AddHex(Line& line, const std::array<std::uint8_t, Size>& bytes) {
     static_assert(2 * Size < kMaxLine);
     for (const std::uint8_t byte : bytes) {
-        const char pair[] = {kDigits[byte >> 4U], kDigits[byte & 0x0FU], '\0'};
+        const char pair[] = {kHexDigits[byte >> 4U], kHexDigits[byte & 0x0FU], '\0'};
         Add(line, pair);
     }
-}
-
-bool GetHexDigit(char c, std::uint8_t& out) {
-    const char* const end = kDigits + 16;
-    const char* const found = std::find(kDigits, end, c);
-    out = static_cast<std::uint8_t>(found - kDigits);
-    return found != end;
 }
 
 // Reads digits from `at`, and moves it past them. Returns false without any, or if the number is too
@@ -58,15 +51,8 @@ bool GetPosition(const Line& line, std::size_t start, ReceivedUpTo& out) {
         line.size != at + 1 + 2 * out.last_hash.size()) {
         return false;
     }
-    ++at;
-    for (std::uint8_t& byte : out.last_hash) {
-        std::uint8_t high = 0;
-        std::uint8_t low = 0;
-        if (!GetHexDigit(line.text[at], high) || !GetHexDigit(line.text[at + 1], low)) {
-            return false;
-        }
-        byte = static_cast<std::uint8_t>(high << 4U | low);
-        at += 2;
+    if (!GetHex(line.text.data() + at + 1, out.last_hash)) {
+        return false;
     }
     out.next_sequence = number;
     return true;

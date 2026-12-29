@@ -27,10 +27,13 @@ public:
     virtual DisplayPort& Display() = 0;
     virtual LineChannel& Cable() = 0;
     virtual Predictor& Model() = 0;
+    virtual BatteryGauge& Battery() = 0;
 
-    // These two are called from another task than the rest.
+    // These three are called from another task than the rest.
     virtual void SetAlarmPins(const AlarmPins& pins) = 0;
     virtual bool ButtonIsDown() = 0;
+    // The reed switch is closed, because the magnet in the lid is near.
+    virtual bool LidContact() = 0;
 
     // Called before each measurement.
     virtual void BeforeMinute() {}

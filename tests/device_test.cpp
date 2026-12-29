@@ -80,6 +80,44 @@ TEST_F(DeviceTest, CC10_ALostProbeSaysSo) {
     EXPECT_TRUE(pins.now.sound);
 }
 
+TEST_F(DeviceTest, CC10_ShowsAnOpenLidWithinASecond) {
+    Start();
+    clock.Set(1'900'000'000);
+    Minute();
+    EXPECT_TRUE(Shows("TRIP 1"));
+    lid.is_open = true;
+    Seconds(1);
+    EXPECT_TRUE(Shows("LID OPEN"));
+    EXPECT_FALSE(pins.now.sound) << "someone has to open the box to load it";
+    lid.is_open = false;
+    Seconds(1);
+    EXPECT_TRUE(Shows("TRIP 1"));
+}
+
+TEST_F(DeviceTest, CC05_SaysThatItHasNoKeyAndGoesOnStoring) {
+    device_key_flash.EraseSector(0);
+    ASSERT_TRUE(device_keys.Load());
+    Start();
+    Minute();
+    Minute(9);
+    EXPECT_TRUE(Shows("TOO WARM", 3));
+    EXPECT_TRUE(Shows("2 NOT SENT"));
+    EXPECT_TRUE(Shows("NOT PAIRED"));
+    EXPECT_EQ(Stored().size(), 2U);
+    EXPECT_TRUE(waves.Transmissions().empty());
+}
+
+TEST_F(DeviceTest, CC04_CC10_ShowsALowBattery) {
+    Start();
+    battery.millivolts = 4'200;
+    for (int i = 0; i < 3; ++i) {
+        Minute();
+    }
+    EXPECT_TRUE(Shows("LOW BATTERY"));
+    EXPECT_TRUE(Shows("5.0", 5));
+    EXPECT_FALSE(pins.now.sound);
+}
+
 TEST_F(DeviceTest, CC10_TheMenuGoesAwayByItself) {
     Start();
     Minute();

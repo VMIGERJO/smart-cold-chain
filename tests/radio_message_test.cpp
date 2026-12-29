@@ -8,15 +8,13 @@ using namespace cold_chain;
 
 namespace {
 
-constexpr std::uint64_t kDeviceId = 0xDE300000000001;
-
 RecordsMessage MakeRecords(std::uint32_t expected, std::uint32_t first, std::size_t count) {
     RecordsMessage records;
-    records.device_id = kDeviceId;
     records.expected = expected;
     for (std::size_t i = 0; i < count; ++i) {
         const std::uint32_t sequence = first + static_cast<std::uint32_t>(i);
         records.records[i] = {sequence, MakeReading(sequence)};
+        records.records[i].reading.device_id = 0;  // the message leaves it out
     }
     records.count = count;
     records.last_tag = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -24,13 +22,13 @@ RecordsMessage MakeRecords(std::uint32_t expected, std::uint32_t first, std::siz
 }
 
 void ExpectSame(const RecordsMessage& a, const RecordsMessage& b) {
-    EXPECT_EQ(a.device_id, b.device_id);
     EXPECT_EQ(a.expected, b.expected);
     EXPECT_EQ(a.last_tag, b.last_tag);
     ASSERT_EQ(a.count, b.count);
     for (std::size_t i = 0; i < a.count; ++i) {
         EXPECT_EQ(a.records[i].sequence, b.records[i].sequence);
         EXPECT_EQ(a.records[i].reading, b.records[i].reading);
+        EXPECT_EQ(a.records[i].version, b.records[i].version);
     }
 }
 
@@ -41,8 +39,12 @@ TEST(RadioMessage, CC06_RecordsArriveAsTheyWere) {
         sent.records[0].reading.air = {0, SensorStatus::kNotMeasured, 3};
         sent.records[0].reading.clock_was_set = false;
         sent.records[0].reading.alarm = Alarm::kNoReading;
+        sent.records[0].reading.lid = Lid::kUnknown;
+        sent.records[0].reading.battery = 255;
+        sent.records[0].reading.battery_is_low = true;
+        sent.records[0].version = 3;
         const Message message = Encode(sent);
-        EXPECT_EQ(message.size, 21 + 14 * count);
+        EXPECT_EQ(message.size, 13 + 15 * count);
         RecordsMessage received;
         ASSERT_TRUE(Decode(message, received));
         ExpectSame(sent, received);
@@ -71,8 +73,7 @@ TEST(RadioMessage, QuestionAndConfirmationArriveAsTheyWere) {
     EXPECT_EQ(question.trip_tag, (HashTag{1, 2, 3}));
 
     Confirmation confirmation;
-    ASSERT_TRUE(Decode(Encode(Confirmation{kDeviceId, 99, {9, 8, 7}, 1'900'000'001}), confirmation));
-    EXPECT_EQ(confirmation.device_id, kDeviceId);
+    ASSERT_TRUE(Decode(Encode(Confirmation{99, {9, 8, 7}, 1'900'000'001}), confirmation));
     EXPECT_EQ(confirmation.expected, 99U);
     EXPECT_EQ(confirmation.last_tag, (HashTag{9, 8, 7}));
     EXPECT_EQ(confirmation.unix_seconds, 1'900'000'001U);
@@ -84,7 +85,7 @@ TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {
         Message message = whole;
         message.size = size;
         RecordsMessage records;
-        const bool fits = size > 21 && (size - 21) % 14 == 0 && size <= 161;
+        const bool fits = size > 13 && (size - 13) % 15 == 0 && size <= 163;
         EXPECT_EQ(Decode(message, records), fits) << size;
     }
     Question question;
@@ -98,19 +99,21 @@ TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {
 }
 
 TEST(RadioMessage, RefusesAStatusThatDoesNotExist) {
-    for (const std::uint8_t status : std::array<std::uint8_t, 3>{0x05, 0x28, 0x80}) {
+    for (const std::uint8_t status : std::array<std::uint8_t, 2>{0x05, 0x28}) {
         Message message = Encode(MakeRecords(5, 5, 1));
-        message.bytes[message.size - 2] = status;
+        message.bytes[message.size - 3] = status;
         RecordsMessage records;
         EXPECT_FALSE(Decode(message, records)) << int{status};
     }
 }
 
-TEST(RadioMessage, RefusesAnAlarmThatDoesNotExist) {
-    Message message = Encode(MakeRecords(5, 5, 1));
-    message.bytes[message.size - 1] = 4;
-    RecordsMessage records;
-    EXPECT_FALSE(Decode(message, records));
+TEST(RadioMessage, RefusesAnAlarmOrALidThatDoesNotExist) {
+    for (const std::uint8_t signals : std::array<std::uint8_t, 3>{0x04, 0x30, 0x80}) {
+        Message message = Encode(MakeRecords(5, 5, 1));
+        message.bytes[message.size - 2] = signals;
+        RecordsMessage records;
+        EXPECT_FALSE(Decode(message, records)) << int{signals};
+    }
 }
 
 TEST(RadioMessage, RefusesAGapThatGoesBack) {

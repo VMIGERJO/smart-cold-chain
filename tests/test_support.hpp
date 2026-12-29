@@ -2,8 +2,11 @@
 
 #include <vector>
 
+#include "cold_chain/battery.hpp"
 #include "cold_chain/calibration.hpp"
 #include "cold_chain/ds18b20.hpp"
+#include "cold_chain/lid.hpp"
+#include "cold_chain/radio_keys.hpp"
 #include "cold_chain/record_log.hpp"
 #include "cold_chain/trip.hpp"
 
@@ -17,6 +20,36 @@ public:
     std::vector<cold_chain::Record> records;
 };
 
+// Keys for tests only. A real key is random, and exists in two boards and nowhere else.
+inline cold_chain::RadioKey TestKey(std::uint8_t number) {
+    cold_chain::RadioKey key;
+    key.fill(number);
+    return key;
+}
+
+// A battery pack and a lid that are as the test says.
+class FakeBattery : public cold_chain::BatteryGauge {
+public:
+    bool Read(std::uint32_t& out) override {
+        out = millivolts;
+        return works;
+    }
+    std::uint32_t millivolts = 5'160;
+    bool works = true;
+};
+
+class FakeLid : public cold_chain::LidSensor {
+public:
+    bool IsOpen() override { return is_open; }
+    cold_chain::Lid Take() override {
+        const bool opened = is_open || was_open;
+        was_open = false;
+        return opened ? cold_chain::Lid::kOpened : cold_chain::Lid::kClosed;
+    }
+    bool is_open = false;
+    bool was_open = false;
+};
+
 // An invented reading that differs for every `n`.
 inline cold_chain::Reading MakeReading(std::uint32_t n) {
     using cold_chain::SensorStatus;
@@ -26,6 +59,9 @@ inline cold_chain::Reading MakeReading(std::uint32_t n) {
     reading.device_id = 0xDE300000000001;
     reading.load = {static_cast<std::int16_t>(400 + n % 200), SensorStatus::kOk};
     reading.air = {static_cast<std::int16_t>(2000 + n % 700), SensorStatus::kOk};
+    reading.lid = n % 10 == 0 ? cold_chain::Lid::kOpened : cold_chain::Lid::kClosed;
+    reading.battery = static_cast<std::uint8_t>(200 + n % 50);
+    reading.battery_is_low = n % 50 < 10;
     return reading;
 }
 

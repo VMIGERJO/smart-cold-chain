@@ -38,9 +38,10 @@ public:
 //   trip <1|2|3> [erase]   starts a trip with that profile. "erase" also loses unsent readings
 //   point <1|2|3> <°C>     measures one calibration point, beside a thermometer that shows this
 //   calibrate              stores the three points
+//   key <64 digits>        the radio key. See ExecutePairing
 class Console {
 public:
-    using Reply = std::array<char, 96>;
+    using Reply = std::array<char, 160>;
 
     struct Parts {
         Device& device;
@@ -56,6 +57,9 @@ public:
         const ProbeId& load_probe;
         CalibrationStore& calibrations;
         ProbeNumberStore& numbers;
+        LidSensor& lid;
+        RadioKeys& keys;
+        Sha256 sha256;
     };
 
     // The parts must outlive the console.

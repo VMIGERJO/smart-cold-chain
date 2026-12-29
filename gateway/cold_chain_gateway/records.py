@@ -15,8 +15,12 @@ RECORD_SIZE = 64
 HASH_SIZE = 32
 
 _TRIP = struct.Struct("<BBBBIIQhhH6x")
-_RECORD = struct.Struct("<BBBBIIQhBxhBxHH")
+_RECORD = struct.Struct("<BBBBIIQhBBhBxHH")
 _CLOCK_WAS_SET = 1
+_LID_SHIFT = 1
+_LID_MASK = 3
+_BATTERY_IS_LOW = 8
+_BATTERY_STEP_MILLIVOLTS = 25
 _SIMULATED = 2
 
 
@@ -45,6 +49,12 @@ class Alarm(IntEnum):
     NO_READING = 3
 
 
+class Lid(IntEnum):
+    UNKNOWN = 0
+    CLOSED = 1
+    OPENED = 2  # at some moment since the record before
+
+
 @dataclass(frozen=True)
 class Trip:
     number: int
@@ -71,6 +81,10 @@ class Record:
     air_status: SensorStatus
     air_calibration: int
     alarm: Alarm
+    # Since version 4 of the layout. Older records know nothing about these.
+    lid: Lid | None
+    battery_millivolts: int | None
+    battery_is_low: bool
 
 
 def hash_trip(data: bytes) -> bytes:
@@ -120,15 +134,20 @@ def decode_record(data: bytes) -> Record:
         device,
         load,
         load_status,
+        battery,
         air,
         air_status,
         load_calibration,
         air_calibration,
     ) = _RECORD.unpack(data[:-HASH_SIZE])
-    if marker != 0xCC or version != 3:
+    if marker != 0xCC or version not in (3, 4):
         raise BadDataError("this is not a record of a known version")
     if max(load_status, air_status) > max(SensorStatus) or alarm > max(Alarm):
         raise BadDataError("the record has a status that does not exist")
+    lid = flags >> _LID_SHIFT & _LID_MASK
+    if lid > max(Lid):
+        raise BadDataError("the record has a lid that is impossible")
+    new = version >= 4
     return Record(
         sequence=sequence,
         unix_seconds=seconds,
@@ -141,6 +160,9 @@ def decode_record(data: bytes) -> Record:
         air_status=SensorStatus(air_status),
         air_calibration=air_calibration,
         alarm=Alarm(alarm),
+        lid=Lid(lid) if new else None,
+        battery_millivolts=battery * _BATTERY_STEP_MILLIVOLTS if new and battery else None,
+        battery_is_low=new and bool(flags & _BATTERY_IS_LOW),
     )
 
 

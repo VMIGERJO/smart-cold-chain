@@ -42,11 +42,15 @@ const char* TripOptions::Usage() {
            "                [--load CELSIUS] [--load-kg KG] [--ice CELSIUS] [--ice-kg KG]\n"
            "                [--air CELSIUS] [--trip-number N]\n"
            "                [--lid-open FROM-TO] [--out-of-reach FROM-TO] [--power-off FROM-TO]\n"
-           "                [--probe-out FROM-TO]\n"
+           "                [--probe-out FROM-TO] [--battery-low FROM-TO]\n"
            "Periods are in minutes from the start, and an option can be repeated.\n";
 }
 
 double TripOptions::Air(std::uint32_t minute) const { return air + std::sin(minute / 130.0); }
+
+double TripOptions::Battery(std::uint32_t minute) const {
+    return During(battery_low, minute) ? 4.2 : 5.15;
+}
 
 bool TripOptions::Read(const std::string& name, const std::string& value) {
     if (name == "--profile") {
@@ -77,6 +81,8 @@ bool TripOptions::Read(const std::string& name, const std::string& value) {
         power_off.push_back(ReadPeriod(value));
     } else if (name == "--probe-out") {
         probe_out.push_back(ReadPeriod(value));
+    } else if (name == "--battery-low") {
+        battery_low.push_back(ReadPeriod(value));
     } else {
         return false;
     }

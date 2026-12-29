@@ -17,6 +17,8 @@ struct ReadingFacts {
     const Trip* trip = nullptr;  // null without a trip that can be read
     std::uint32_t not_sent = 0;
     LogStatus stored = LogStatus::kOk;
+    bool lid_is_open = false;
+    bool is_paired = false;  // has a radio key
     bool clock_is_set = false;
     bool forecast_is_off = false;
 };

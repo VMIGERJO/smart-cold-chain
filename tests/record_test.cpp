@@ -18,6 +18,19 @@ Record Example() {
     record.reading.load = {-1025, SensorStatus::kOk, 0x0203};
     record.reading.air = {0, SensorStatus::kChecksumError};
     record.reading.alarm = Alarm::kTooCold;
+    record.reading.lid = Lid::kOpened;
+    record.reading.battery = 195;  // 4.875 V
+    record.reading.battery_is_low = true;
+    return record;
+}
+
+// The same without a lid and a battery, as version 3 stored it.
+Record Version3() {
+    Record record = Example();
+    record.version = 3;
+    record.reading.lid = Lid::kUnknown;
+    record.reading.battery = kBatteryNotMeasured;
+    record.reading.battery_is_low = false;
     return record;
 }
 }  // namespace
@@ -46,14 +59,31 @@ TEST(Record, CC06_LayoutIsFixed) {
     RecordBytes bytes{};
     ASSERT_TRUE(EncodeRecord(Example(), Digest{}, HostSha256, bytes));
     const std::array<std::uint8_t, 32> expected{
-        0xCC, 0x03, 0x01, 0x01,                          // marker, version, flags, alarm
+        0xCC, 0x04, 0x0D, 0x01,                          // marker, version, flags, alarm
         0x04, 0x03, 0x02, 0x01,                          // sequence, lowest byte first
         0x06, 0x8D, 0x32, 0x6B,                          // time
         0x01, 0x00, 0x00, 0x00, 0x00, 0x30, 0xDE, 0x00,  // device
-        0xFF, 0xFB, 0x00, 0x00,                          // load: -1025, ok
+        0xFF, 0xFB, 0x00, 0xC3,                          // load: -1025, ok; battery
         0x00, 0x00, 0x03, 0x00,                          // air: 0, checksum error
         0x03, 0x02, 0x00, 0x00};                         // calibration of load and of air
     EXPECT_TRUE(std::equal(expected.begin(), expected.end(), bytes.begin()));
+}
+
+// Records of the first firmware may still be in a log, on their way to the gateway.
+TEST(Record, CC05_AVersion3RecordKeepsItsBytes) {
+    RecordBytes bytes{};
+    ASSERT_TRUE(EncodeRecord(Version3(), Digest{}, HostSha256, bytes));
+    const std::array<std::uint8_t, 32> expected{
+        0xCC, 0x03, 0x01, 0x01, 0x04, 0x03, 0x02, 0x01, 0x06, 0x8D, 0x32, 0x6B, 0x01, 0x00, 0x00, 0x00,
+        0x00, 0x30, 0xDE, 0x00, 0xFF, 0xFB, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x03, 0x02, 0x00, 0x00};
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(), bytes.begin()));
+    Record decoded;
+    ASSERT_TRUE(DecodeRecord(bytes, decoded));
+    EXPECT_EQ(decoded.version, 3);
+    EXPECT_EQ(decoded.reading, Version3().reading);
+    RecordBytes again{};
+    ASSERT_TRUE(EncodeRecord(decoded, Digest{}, HostSha256, again));
+    EXPECT_EQ(again, bytes);
 }
 
 TEST(Record, CC06_HashDependsOnPreviousRecord) {
@@ -69,7 +99,7 @@ TEST(Record, CC06_HashDependsOnPreviousRecord) {
 // Version 2 had no alarm, and version 1 no calibration numbers either. Those bytes were always zero.
 TEST(Record, CC05_StillReadsOlderVersions) {
     for (const std::uint8_t version : {std::uint8_t{1}, std::uint8_t{2}}) {
-        Record record = Example();
+        Record record = Version3();
         record.reading.alarm = Alarm::kNone;
         record.reading.load.calibration = version == 1 ? std::uint16_t{0} : std::uint16_t{7};
         RecordBytes bytes{};
@@ -78,14 +108,29 @@ TEST(Record, CC05_StillReadsOlderVersions) {
         Record decoded;
         ASSERT_TRUE(DecodeRecord(bytes, decoded));
         EXPECT_EQ(decoded.reading, record.reading);
+        EXPECT_FALSE(EncodeRecord(decoded, Digest{}, HostSha256, bytes)) << "nothing writes these";
     }
+}
+
+TEST(Record, CC06_KeepsEveryStateOfTheLid) {
+    RecordBytes bytes{};
+    Record decoded;
+    for (const Lid lid : {Lid::kUnknown, Lid::kClosed, Lid::kOpened}) {
+        Record record = Example();
+        record.reading.lid = lid;
+        ASSERT_TRUE(EncodeRecord(record, Digest{}, HostSha256, bytes));
+        ASSERT_TRUE(DecodeRecord(bytes, decoded));
+        EXPECT_EQ(decoded.reading.lid, lid);
+    }
+    bytes[2] = 0x07;
+    EXPECT_FALSE(DecodeRecord(bytes, decoded));
 }
 
 TEST(Record, RejectsUnknownVersion) {
     RecordBytes bytes{};
     ASSERT_TRUE(EncodeRecord(Example(), Digest{}, HostSha256, bytes));
     Record decoded;
-    for (const std::uint8_t version : {std::uint8_t{0}, std::uint8_t{4}, std::uint8_t{255}}) {
+    for (const std::uint8_t version : {std::uint8_t{0}, std::uint8_t{5}, std::uint8_t{255}}) {
         bytes[1] = version;
         EXPECT_FALSE(DecodeRecord(bytes, decoded));
     }

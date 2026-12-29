@@ -8,6 +8,7 @@
 #include "cold_chain/console.hpp"
 #include "cold_chain/device.hpp"
 #include "cold_chain/record_receiver.hpp"
+#include "esp_platform/psa_aes_gcm.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_lcd.hpp"
@@ -105,21 +106,24 @@ protected:
               air(bench.probes, kAirProbe),
               log(bench.records, HostSha256),
               trips(bench.trip_flash, log, HostSha256),
-              sender(log, bench.device_radio, bench.waves, cold_chain::LoraSettings{}),
+              seal(bench.device_keys, esp_platform::PsaAes256Gcm()),
+              sender(log, bench.device_radio, seal, bench.waves, cold_chain::LoraSettings{}),
               calibrations(bench.calibration_flash, HostSha256),
               predictor(bench.model, bench.note),
               logger({load, air, kLoadProbe, bench.probes, log, trips, sender, calibrations,
-                      predictor}),
+                      predictor, bench.lid, bench.battery}),
               display(bench.wires),
               device({logger, log, trips, sender, predictor, bench.clock, display, bench.pins,
-                      MakeTrip().device_id, true}),
+                      bench.lid, MakeTrip().device_id, true}),
               console({device, logger, trips, log, sender, predictor, bench.clock, bench.probes,
-                       bench.probes, load, kLoadProbe, calibrations, bench.numbers}) {}
+                       bench.probes, load, kLoadProbe, calibrations, bench.numbers, bench.lid,
+                       bench.device_keys, HostSha256}) {}
 
         cold_chain::Ds18b20 load;
         cold_chain::Ds18b20 air;
         cold_chain::RecordLog log;
         cold_chain::TripKeeper trips;
+        cold_chain::DeviceSeal seal;
         cold_chain::RecordSender sender;
         cold_chain::CalibrationStore calibrations;
         cold_chain::GuardedPredictor predictor;
@@ -132,6 +136,10 @@ protected:
     void SetUp() override {
         probes.Add(kLoadProbe, 5);
         probes.Add(kAirProbe, 21);
+        ASSERT_TRUE(device_keys.Load());
+        ASSERT_TRUE(device_keys.Change(TestKey(1), false));
+        ASSERT_TRUE(gateway_keys.Load());
+        ASSERT_TRUE(gateway_keys.Change(TestKey(1), true));
         waves.OnDeviceListens([this] { receiver.Listen(0); });
         Restart();
     }
@@ -186,19 +194,25 @@ protected:
     SimulatedFlash records{cold_chain::kSectorSize, 1};  // room for 64 records
     SimulatedFlash trip_flash{2 * cold_chain::kSectorSize, 2};
     SimulatedFlash calibration_flash{cold_chain::kSectorSize, 3};
+    SimulatedFlash device_key_flash{2 * cold_chain::kSectorSize, 6};
+    SimulatedFlash gateway_key_flash{2 * cold_chain::kSectorSize, 7};
+    cold_chain::RadioKeys device_keys{device_key_flash, HostSha256};
+    cold_chain::RadioKeys gateway_keys{gateway_key_flash, HostSha256};
     SimulatedProbes probes{4};
     SimulatedAir waves{cold_chain::LoraSettings{}, 5};
     SimulatedRadio device_radio{waves, SimulatedAir::kDevice};
     SimulatedRadio gateway_radio{waves, SimulatedAir::kGateway};
     Gateway gateway;
-    cold_chain::RecordReceiver receiver{gateway_radio, waves,       gateway,
-                                        HostSha256,    cold_chain::LoraSettings{},
-                                        MakeTrip().device_id};
+    cold_chain::RecordReceiver receiver{gateway_radio, gateway_keys,
+                                        esp_platform::PsaAes256Gcm(), waves, gateway, HostSha256,
+                                        cold_chain::LoraSettings{}};
     Model model;
     std::uint32_t note = 0;
     ChipClock clock;
     Wires wires;
     Pins pins;
     Numbers numbers;
+    FakeLid lid;
+    FakeBattery battery;
     std::unique_ptr<Running> running;
 };

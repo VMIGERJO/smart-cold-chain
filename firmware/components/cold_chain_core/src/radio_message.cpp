@@ -3,18 +3,16 @@
 #include <algorithm>
 
 #include "byte_order.hpp"
+#include "cold_chain/sealed_message.hpp"
 
 namespace cold_chain {
 namespace {
 
-// The first byte: version 2 of these messages in the high half, the kind in the low half.
-constexpr std::uint8_t kQuestion = 0x21;
-constexpr std::uint8_t kRecords = 0x22;
-constexpr std::uint8_t kRecordsAfterGap = 0x23;
-constexpr std::uint8_t kConfirmation = 0x25;  // 0x24 was one without the time
-
-// Every message starts with its kind, and all but the question continue with the device.
-constexpr std::size_t kDeviceOffset = 1;
+// The first byte.
+constexpr std::uint8_t kQuestion = 1;
+constexpr std::uint8_t kRecords = 2;
+constexpr std::uint8_t kRecordsAfterGap = 3;
+constexpr std::uint8_t kConfirmation = 4;
 
 // A question is the kind, the trip without the bytes that are always zero, and the tag.
 constexpr std::size_t kTripOffset = 1;
@@ -22,39 +20,48 @@ constexpr std::size_t kSentTripSize = 26;
 constexpr std::size_t kTripTagOffset = kTripOffset + kSentTripSize;
 constexpr std::size_t kQuestionSize = kTripTagOffset + 8;
 
-constexpr std::size_t kExpectedOffset = 9;
-constexpr std::size_t kTagOffset = 13;
-constexpr std::size_t kTimeOffset = 21;
-constexpr std::size_t kConfirmationSize = 25;
+constexpr std::size_t kExpectedOffset = 1;
+constexpr std::size_t kTagOffset = 5;
+constexpr std::size_t kTimeOffset = 13;
+constexpr std::size_t kConfirmationSize = 17;
 
-constexpr std::size_t kRecordsOffset = 21;
+constexpr std::size_t kRecordsOffset = 13;
 // Only after a gap, between the tag and the records.
-constexpr std::size_t kFirstOffset = 21;
-constexpr std::size_t kPreviousOffset = 25;
-constexpr std::size_t kRecordsAfterGapOffset = 57;
+constexpr std::size_t kFirstOffset = 13;
+constexpr std::size_t kPreviousOffset = 17;
+constexpr std::size_t kRecordsAfterGapOffset = 49;
 
-// One record takes 14 bytes, because the device and the sequence number are known.
+// One record takes 15 bytes, because the device and the sequence number are known.
 constexpr std::size_t kLoadOffset = 4;
 constexpr std::size_t kAirOffset = 6;
 constexpr std::size_t kLoadCalibrationOffset = 8;
 constexpr std::size_t kAirCalibrationOffset = 10;
 constexpr std::size_t kStatusOffset = 12;
 constexpr std::size_t kAlarmOffset = 13;
-constexpr std::size_t kPackedSize = 14;
+constexpr std::size_t kBatteryOffset = 14;
+constexpr std::size_t kPackedSize = 15;
 
-// The status byte: three bits for each probe, then one for the clock.
+// The status byte: three bits for each probe, one for the clock, and one for a record that was
+// stored in the layout before the lid and the battery.
 constexpr unsigned kAirShift = 3;
 constexpr unsigned kStatusMask = 0x07;
 constexpr unsigned kClockWasSet = 0x40;
-constexpr unsigned kUnusedBits = 0x80;
+constexpr unsigned kVersion3 = 0x80;
 
-static_assert(kRecordsAfterGapOffset + kRecordsPerMessage * kPackedSize <= kMaxMessageSize);
+// The alarm byte: four bits for the alarm, two for the lid and one for the battery.
+constexpr unsigned kAlarmMask = 0x0F;
+constexpr unsigned kLidShift = 4;
+constexpr unsigned kLidMask = 0x03;
+constexpr unsigned kBatteryIsLow = 0x40;
+constexpr unsigned kUnusedBit = 0x80;
 
-Message Start(std::uint8_t kind, std::uint64_t device_id, std::size_t size) {
+static_assert(kRecordsAfterGapOffset + kRecordsPerMessage * kPackedSize + kSealedSize <=
+              kMaxMessageSize);
+
+Message Start(std::uint8_t kind, std::size_t size) {
     Message message;
     message.size = size;
     message.bytes[0] = kind;
-    PutNumber(message.bytes, kDeviceOffset, device_id);
     return message;
 }
 
@@ -72,7 +79,8 @@ void GetBytes(const Message& message, std::size_t offset, std::array<std::uint8_
     std::copy_n(message.bytes.begin() + offset, Size, bytes.begin());
 }
 
-void PutReading(Message& message, std::size_t offset, const Reading& reading) {
+void PutRecord(Message& message, std::size_t offset, const Record& record) {
+    const Reading& reading = record.reading;
     auto& bytes = message.bytes;
     PutNumber(bytes, offset, reading.unix_seconds);
     PutNumber(bytes, offset + kLoadOffset, static_cast<std::uint16_t>(reading.load.centi_celsius));
@@ -82,24 +90,37 @@ void PutReading(Message& message, std::size_t offset, const Reading& reading) {
     bytes[offset + kStatusOffset] =
         static_cast<std::uint8_t>(static_cast<unsigned>(reading.load.status) |
                                   static_cast<unsigned>(reading.air.status) << kAirShift |
-                                  (reading.clock_was_set ? kClockWasSet : 0U));
-    bytes[offset + kAlarmOffset] = static_cast<std::uint8_t>(reading.alarm);
+                                  (reading.clock_was_set ? kClockWasSet : 0U) |
+                                  (record.version < kRecordVersion ? kVersion3 : 0U));
+    bytes[offset + kAlarmOffset] =
+        static_cast<std::uint8_t>(static_cast<unsigned>(reading.alarm) |
+                                  static_cast<unsigned>(reading.lid) << kLidShift |
+                                  (reading.battery_is_low ? kBatteryIsLow : 0U));
+    bytes[offset + kBatteryOffset] = reading.battery;
 }
 
-bool GetReading(const Message& message, std::size_t offset, Reading& reading) {
+bool GetRecord(const Message& message, std::size_t offset, Record& record) {
+    Reading& reading = record.reading;
     const auto& bytes = message.bytes;
     const unsigned status = bytes[offset + kStatusOffset];
     const unsigned load_status = status & kStatusMask;
     const unsigned air_status = (status >> kAirShift) & kStatusMask;
     constexpr auto kLastStatus = static_cast<unsigned>(SensorStatus::kNotMeasured);
-    const std::uint8_t alarm = bytes[offset + kAlarmOffset];
-    if ((status & kUnusedBits) != 0 || load_status > kLastStatus || air_status > kLastStatus ||
-        alarm > static_cast<std::uint8_t>(Alarm::kNoReading)) {
+    const unsigned signals = bytes[offset + kAlarmOffset];
+    const unsigned alarm = signals & kAlarmMask;
+    const unsigned lid = (signals >> kLidShift) & kLidMask;
+    if (load_status > kLastStatus || air_status > kLastStatus ||
+        alarm > static_cast<unsigned>(Alarm::kNoReading) ||
+        lid > static_cast<unsigned>(Lid::kOpened) || (signals & kUnusedBit) != 0) {
         return false;
     }
+    record.version = (status & kVersion3) != 0 ? std::uint8_t{3} : kRecordVersion;
     reading.unix_seconds = GetNumber<std::uint32_t>(bytes, offset);
     reading.clock_was_set = (status & kClockWasSet) != 0;
     reading.alarm = static_cast<Alarm>(alarm);
+    reading.lid = static_cast<Lid>(lid);
+    reading.battery = bytes[offset + kBatteryOffset];
+    reading.battery_is_low = (signals & kBatteryIsLow) != 0;
     reading.load = {
         static_cast<std::int16_t>(GetNumber<std::uint16_t>(bytes, offset + kLoadOffset)),
         static_cast<SensorStatus>(load_status),
@@ -120,9 +141,7 @@ HashTag TagOf(const Digest& hash) {
 }
 
 Message Encode(const Question& question) {
-    Message message;
-    message.size = kQuestionSize;
-    message.bytes[0] = kQuestion;
+    Message message = Start(kQuestion, kQuestionSize);
     const TripBytes trip = EncodeTrip(question.trip);
     std::copy_n(trip.begin(), kSentTripSize, message.bytes.begin() + kTripOffset);
     PutBytes(message, kTripTagOffset, question.trip_tag);
@@ -140,7 +159,7 @@ bool Decode(const Message& message, Question& out) {
 }
 
 Message Encode(const Confirmation& confirmation) {
-    Message message = Start(kConfirmation, confirmation.device_id, kConfirmationSize);
+    Message message = Start(kConfirmation, kConfirmationSize);
     PutNumber(message.bytes, kExpectedOffset, confirmation.expected);
     PutBytes(message, kTagOffset, confirmation.last_tag);
     PutNumber(message.bytes, kTimeOffset, confirmation.unix_seconds);
@@ -151,7 +170,6 @@ bool Decode(const Message& message, Confirmation& out) {
     if (!Is(message, kConfirmation, kConfirmationSize)) {
         return false;
     }
-    out.device_id = GetNumber<std::uint64_t>(message.bytes, kDeviceOffset);
     out.expected = GetNumber<std::uint32_t>(message.bytes, kExpectedOffset);
     GetBytes(message, kTagOffset, out.last_tag);
     out.unix_seconds = GetNumber<std::uint32_t>(message.bytes, kTimeOffset);
@@ -162,8 +180,7 @@ Message Encode(const RecordsMessage& records) {
     const std::uint32_t first = records.records[0].sequence;
     const bool gap = first != records.expected;
     const std::size_t start = gap ? kRecordsAfterGapOffset : kRecordsOffset;
-    Message message = Start(gap ? kRecordsAfterGap : kRecords, records.device_id,
-                            start + records.count * kPackedSize);
+    Message message = Start(gap ? kRecordsAfterGap : kRecords, start + records.count * kPackedSize);
     PutNumber(message.bytes, kExpectedOffset, records.expected);
     PutBytes(message, kTagOffset, records.last_tag);
     if (gap) {
@@ -171,7 +188,7 @@ Message Encode(const RecordsMessage& records) {
         PutBytes(message, kPreviousOffset, records.previous);
     }
     for (std::size_t i = 0; i < records.count; ++i) {
-        PutReading(message, start + i * kPackedSize, records.records[i].reading);
+        PutRecord(message, start + i * kPackedSize, records.records[i]);
     }
     return message;
 }
@@ -187,7 +204,6 @@ bool Decode(const Message& message, RecordsMessage& out) {
     if (out.count > kRecordsPerMessage) {
         return false;
     }
-    out.device_id = GetNumber<std::uint64_t>(message.bytes, kDeviceOffset);
     out.expected = GetNumber<std::uint32_t>(message.bytes, kExpectedOffset);
     GetBytes(message, kTagOffset, out.last_tag);
     out.previous = Digest{};
@@ -202,8 +218,8 @@ bool Decode(const Message& message, RecordsMessage& out) {
     for (std::size_t i = 0; i < out.count; ++i) {
         Record& record = out.records[i];
         record.sequence = first + static_cast<std::uint32_t>(i);
-        record.reading.device_id = out.device_id;
-        if (!GetReading(message, start + i * kPackedSize, record.reading)) {
+        record.reading.device_id = 0;
+        if (!GetRecord(message, start + i * kPackedSize, record)) {
             return false;
         }
     }

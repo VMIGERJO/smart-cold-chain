@@ -35,13 +35,15 @@ class TripBuilder:
         minute: int | None = None,
         calibration: int = 1,
         device: int = DEVICE,
-        flags: int = 1,
+        flags: int = 3,  # the clock was set and the lid was closed
+        battery: int = 206,
+        version: int = 4,
     ) -> bytes:
         time = START + 60 * (self.sequence + 1 if minute is None else minute)
         data = struct.pack(
             "<BBBBIIQhBBhBBHH",
-            *(0xCC, 3, flags, alarm, self.sequence, time, device),
-            *(load, status, 0, 2100, 0, 0, calibration, 0),
+            *(0xCC, version, flags, alarm, self.sequence, time, device),
+            *(load, status, battery, 2100, 0, 0, calibration, 0),
         )
         record = data + hashlib.sha256(self.last + data).digest()
         self.records.append(record)

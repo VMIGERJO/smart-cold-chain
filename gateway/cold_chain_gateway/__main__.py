@@ -1,4 +1,4 @@
-"""Starts the gateway, or checks a report."""
+"""Starts the gateway, pairs two boards, or checks a report."""
 
 import argparse
 import logging
@@ -12,6 +12,7 @@ import uvicorn
 
 from cold_chain_gateway.keys import load_or_create, verify
 from cold_chain_gateway.link import keep_serving_port, serve
+from cold_chain_gateway.pairing import PairingError, pair
 from cold_chain_gateway.report import BadReportError, check_report, fingerprint
 from cold_chain_gateway.store import open_store
 from cold_chain_gateway.web import create_app
@@ -55,6 +56,16 @@ def _run(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _pair(arguments: argparse.Namespace) -> int:
+    try:
+        start = pair(arguments.logger, arguments.gateway)
+    except (OSError, PairingError) as error:
+        print(f"NOT PAIRED: {error} Run this again before a trip.")
+        return 1
+    print(f"PAIRED: both boards have a new key, and its hash starts with {start}")
+    return 0
+
+
 def _check(arguments: argparse.Namespace) -> int:
     keys = [bytes.fromhex(key) for key in arguments.key]
     try:
@@ -85,6 +96,11 @@ def main() -> int:
         "--simulate", nargs=argparse.REMAINDER, help="program that acts as the gateway board"
     )
     run.set_defaults(action=_run)
+
+    pairing = commands.add_parser("pair", help="give two boards the same new radio key")
+    pairing.add_argument("--logger", type=Path, required=True, help="the USB port of the logger")
+    pairing.add_argument("--gateway", type=Path, required=True, help="that of the gateway board")
+    pairing.set_defaults(action=_pair)
 
     check = commands.add_parser("check", help="check a signed report")
     check.add_argument("report", type=Path)

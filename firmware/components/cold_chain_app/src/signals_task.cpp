@@ -45,6 +45,7 @@ void SignalsTask::Run() {
             sound_ = false;  // at once, also if the main task is busy
             xQueueSend(presses_, &press, 0);
         }
+        lid_.Update(board_.LidContact(), now);
         const AlarmPins pins = PinsAt({sound_, light_, ""}, now);
         if (!(pins == shown)) {
             shown = pins;
