@@ -59,8 +59,12 @@ export const hardware = {
     name: "Buzzer",
     text: "Makes the sound of an alarm, until someone presses the button.",
     wires: [
-      { pin: 6, to: "GPIO6", use: "Switches the sound" },
-      { to: "Power and ground", use: "Power" },
+      {
+        pin: 6,
+        to: "GPIO6",
+        use: "Sounds while this pin is low. A resistor to 3.3 V keeps it silent while the board starts",
+      },
+      { to: "3.3 V and ground", use: "Power" },
     ],
   },
   batteries: {

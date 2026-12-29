@@ -78,6 +78,12 @@ TEST(Button, WorksWhenTheCounterStartsAgain) {
     EXPECT_EQ(finger.presses, std::vector<Press>{Press::kLong});
 }
 
+TEST(AlarmPins, CC10_TheBuzzerModuleSoundsWhileItsPinIsLow) {
+    EXPECT_EQ(BuzzerLevel(PinsAt({true, true, ""}, 0)), 0);
+    EXPECT_EQ(BuzzerLevel(PinsAt({}, 0)), 1);
+    EXPECT_EQ(BuzzerLevel(AlarmPins{}), 1) << "silent from the start";
+}
+
 TEST(AlarmPins, CC10_SoundAndLightGoOnAndOff) {
     const Signals alarm{true, true, "TOO WARM"};
     EXPECT_EQ(PinsAt(alarm, 0), (AlarmPins{true, true}));

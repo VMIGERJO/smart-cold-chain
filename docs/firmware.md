@@ -71,15 +71,27 @@ Taken from the documentation of the makers. Check them on the first board.
 
 | Pin | Use |
 | --- | --- |
-| GPIO2 | Probes, with a resistor of 4.7 kΩ to 3.3 V |
+| GPIO2 | Probes, with a resistor of 4.7 kΩ to 3.3 V. The adapters of the probes have 10 kΩ each, which may be enough: check at gate 1 |
 | GPIO3 | Display select |
 | GPIO4 | Button, to ground |
 | GPIO5 | Light |
-| GPIO6 | Buzzer |
+| GPIO6 | Buzzer, which sounds while the pin is low, with a resistor of 4.7 kΩ to 3.3 V |
 | GPIO7, 8, 9 | SPI clock, data in, data out. Shared by radio and display |
 | GPIO38 to 42 | Radio: receiver on, interrupt, busy, select, reset |
 | GPIO1 | Battery voltage, halved by two resistors of 1 MΩ, with 100 nF to ground |
 | GPIO44 | Lid switch, to ground when the lid is closed |
+
+## Buzzer (CC-10)
+
+The buzzer is a [module with its own transistor](https://www.tinytronics.nl/en/audio/speakers/buzzers/active-buzzer-module-5v). It sounds while its signal pin is low.
+
+Power it from 3.3 V. The shop calls it a 5 V module but lists 3.3 to 5.5 V. With 5 V, a high pin of 3.3 V would probably not switch it off completely, and the module could put more than 3.3 V on the pin, which the chip is not made for. It will be less loud on 3.3 V. Gate 4 has to show whether people still hear it.
+
+What the pin does when nobody controls it:
+
+- **Power on.** The [datasheet](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf) (table 2-2) lists a low level of about 60 µs on GPIO6. That is too short to hear as a beep.
+- **Start and restart.** The pin is an input until the program sets it up. The resistor to 3.3 V keeps the buzzer silent in that time. The program sets the high level before it makes the pin an output.
+- **Light sleep.** The pin keeps its level.
 
 ## Lid switch (CC-06)
 
@@ -104,6 +116,7 @@ The emulated chip skips the time in which it only waits, so a trip of hours take
 ## Known limits
 
 - **Real pins, SPI, sleep and USB** were compiled, but never ran.
+- **The buzzer** has not been tried on 3.3 V, and its transistor is not described by the shop.
 - **The lid switch and the battery measurement** have only run with simulated pins. The emulator has no ADC, the part of the chip that measures a voltage. The level of the [battery warning](battery.md) is an estimate.
 - **While old records are being sent**, up to a quarter of a minute, the menu reacts late. The button still stops the sound.
 - **After a restart the display counts every reading as not sent**, until the gateway answers. That takes two or three minutes.

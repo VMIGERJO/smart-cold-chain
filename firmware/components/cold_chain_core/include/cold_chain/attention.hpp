@@ -40,6 +40,9 @@ struct AlarmPins {
 // Half a second on, half a second off: more noticeable than a steady tone, and it saves the battery.
 AlarmPins PinsAt(const Signals& signals, std::uint32_t now_ms);
 
+// The level for the pin of the buzzer. The module sounds while that pin is low.
+constexpr int BuzzerLevel(const AlarmPins& pins) { return pins.buzzer ? 0 : 1; }
+
 // Whoever drives the buzzer and the light. On the chip that is a task of its own, so that the alarm
 // goes on while the logger measures, sends or hangs.
 class AlarmOutput {

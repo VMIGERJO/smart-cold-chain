@@ -20,7 +20,7 @@ constexpr gpio_num_t kProbes = GPIO_NUM_2;
 constexpr gpio_num_t kDisplaySelect = GPIO_NUM_3;
 constexpr gpio_num_t kButton = GPIO_NUM_4;  // to ground while pressed
 constexpr gpio_num_t kLight = GPIO_NUM_5;
-constexpr gpio_num_t kBuzzer = GPIO_NUM_6;
+constexpr gpio_num_t kBuzzer = GPIO_NUM_6;  // sounds while low
 // To ground while the lid is closed. The pin where the serial console would listen, but nobody types
 // there: commands come over USB.
 constexpr gpio_num_t kLid = GPIO_NUM_44;
@@ -28,8 +28,8 @@ constexpr gpio_num_t kLid = GPIO_NUM_44;
 class XiaoBoard : public LoggerBoard {
 public:
     XiaoBoard() {
+        SetAlarmPins({});  // before they become outputs, so that the buzzer never gets a low level
         for (const gpio_num_t pin : {kLight, kBuzzer}) {
-            gpio_set_level(pin, 0);
             gpio_config_t config{};
             config.pin_bit_mask = 1ULL << pin;
             config.mode = GPIO_MODE_OUTPUT;
@@ -56,8 +56,8 @@ public:
     Predictor& Model() override { return model_; }
     BatteryGauge& Battery() override { return battery_; }
 
-    void SetAlarmPins(const AlarmPins& pins) override {
-        gpio_set_level(kBuzzer, pins.buzzer ? 1 : 0);
+    void SetAlarmPins(const AlarmPins& pins) final {
+        gpio_set_level(kBuzzer, BuzzerLevel(pins));
         gpio_set_level(kLight, pins.light ? 1 : 0);
     }
     bool ButtonIsDown() override { return gpio_get_level(kButton) == 0; }
