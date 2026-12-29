@@ -215,6 +215,8 @@ export class Station {
     if (!this.#device) return;
     if (!this.#state.full) this.#record(this.#device);
     // Still the same device, unless the power just failed.
+    // The device keeps looking at the lid between two readings.
+    this.#device?.seeLid(this.#state.lidOpen);
     if (this.#device) this.#send(this.#device);
     if (this.#device) this.#lookAhead(this.#device);
   }

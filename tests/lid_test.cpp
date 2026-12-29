@@ -55,11 +55,13 @@ TEST(Lid, CC06_ALidThatStaysOpenIsInEveryReading) {
 
 TEST(Lid, ABumpOnTheRoadIsNotAnOpening) {
     std::mt19937 random(1);
+    std::uniform_int_distribution<std::uint32_t> bounce(1, 3);
+    std::uniform_int_distribution<std::uint32_t> rest(1, 20);
     Hinge hinge;
     hinge.Hold(true, 1'000);
     for (int bump = 0; bump < 500; ++bump) {
-        hinge.Hold(false, 50 + 50 * (random() % 3));
-        hinge.Hold(true, 50 + 50 * (random() % 20));
+        hinge.Hold(false, 50 * bounce(random));
+        hinge.Hold(true, 50 * rest(random));
     }
     EXPECT_EQ(hinge.lid.Take(), Lid::kClosed);
 }
