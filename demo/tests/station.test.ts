@@ -3,7 +3,15 @@ import { Packs } from "../src/sim/box.ts";
 import { checkRestart, countWrong } from "../src/sim/check.ts";
 import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
-import { Alarm, Profile, type Reading, SCREEN, SendStatus, Warning } from "../src/sim/types.ts";
+import {
+  Alarm,
+  Lid,
+  Profile,
+  type Reading,
+  SCREEN,
+  SendStatus,
+  Warning,
+} from "../src/sim/types.ts";
 import { alarmState } from "../src/views/format.ts";
 import { withoutTemperature } from "../src/views/Memory.tsx";
 import { modules, seeded } from "./modules.ts";
@@ -290,6 +298,73 @@ describe("radio link", () => {
   });
 });
 
+describe("lid and battery", () => {
+  it("CC-06 stores whether the lid was open", () => {
+    const station = new Station(modules, seeded(1));
+    run(station, 2);
+    station.setLidOpen(true);
+    run(station, 1);
+    station.setLidOpen(false);
+    run(station, 1);
+    station.setLidOpen(true);
+    station.setLidOpen(false); // between two readings
+    run(station, 2);
+    expect(station.snapshot.records.map((r) => r.lid)).toEqual([
+      Lid.closed,
+      Lid.closed,
+      Lid.opened,
+      Lid.opened,
+      Lid.opened,
+      Lid.closed,
+    ]);
+  });
+
+  it("CC-04 warns after three low readings, without sound", () => {
+    const station = new Station(modules, seeded(1));
+    station.setBatteryLow(true);
+    run(station, 2);
+    expect(station.snapshot.signals?.text).not.toBe("LOW BATTERY");
+    run(station, 1);
+    expect(station.snapshot.signals).toMatchObject({ text: "LOW BATTERY", sound: false });
+    expect(station.snapshot.records.at(-1)?.battery).toBe(4200);
+    station.setBatteryLow(false);
+    run(station, 1);
+    expect(station.snapshot.signals?.text).not.toBe("LOW BATTERY");
+  });
+});
+
+describe("a stranger with a radio", () => {
+  it("CC-05 gets nothing accepted", () => {
+    const station = new Station(modules, seeded(1));
+    station.intrude("repeated"); // nothing was sent yet
+    expect(station.snapshot.intrusion).toBeUndefined();
+    for (let minute = 1; minute <= 40; minute++) {
+      station.step();
+      for (const kind of ["repeated", "changed"] as const) {
+        station.intrude(kind);
+        expect(station.snapshot.intrusion).toEqual({ kind, accepted: false });
+      }
+    }
+    // The attempts did not disturb the logger either.
+    expect(station.snapshot).toMatchObject({ received: 40, receivedWrong: 0 });
+  });
+
+  it("CC-05 never sees the same message number twice", () => {
+    const station = new Station(modules, seeded(1));
+    const seen = new Set<string>();
+    for (let minute = 1; minute <= 60; minute++) {
+      if (minute === 30) {
+        station.cutPower();
+        station.switchOn();
+      }
+      station.step();
+      const sent = station.snapshot.lastSent!;
+      seen.add(Buffer.from(sent.subarray(0, 9)).toString("hex"));
+    }
+    expect(seen.size).toBe(60);
+  });
+});
+
 describe("trips and alarms", () => {
   const minutesUntilAlarm = (station: Station): number => {
     while (!station.snapshot.signals?.light) station.step();
@@ -472,6 +547,8 @@ describe("the check itself", () => {
     air: 0,
     airStatus: 0,
     alarm: 0,
+    lid: 1,
+    battery: 5150,
   });
   const record = (n: number): Reading & { sequence: number } => ({
     ...reading(n),

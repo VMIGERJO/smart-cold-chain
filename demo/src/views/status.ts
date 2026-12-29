@@ -59,6 +59,13 @@ export function message(state: Snapshot): Message {
   const last = records.at(-1);
   if (last && last.alarm !== Alarm.none) return alarmMessage(state, last);
   if (state.warning !== Warning.none) return warningMessage(state);
+  if (state.signals?.text === "LOW BATTERY") {
+    return {
+      title: "Warning: LOW BATTERY",
+      text: "Three readings in a row were below 4.35 V. The logger goes on recording, and the warning makes no sound. Put new cells in before the next trip.",
+      attention: true,
+    };
+  }
   if (state.full) {
     return {
       title: "The memory is full",

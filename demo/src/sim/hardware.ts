@@ -1,9 +1,11 @@
+import { gcm } from "@noble/ciphers/aes.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { Packing } from "./box.ts";
 import {
   type Alarm,
   type Calibration,
   type CalibrationPoint,
+  type Lid,
   FORECAST_MINUTES,
   type Profile,
   type Reading,
@@ -21,14 +23,17 @@ import {
 export class PowerCut extends Error {}
 
 const POWER_CUT = 2;
-/** For the calibrations (one) and the trips (two), besides the sectors for records. */
-const OTHER_SECTORS = 3;
+/** For the calibrations (one), the trips (two) and the radio key (two), besides the sectors for records. */
+const OTHER_SECTORS = 5;
 /** The same numbers as TripStatus and StartStatus in C++. */
 const NO_TRIP = 1;
 const NOT_SENT = 1;
 const TRIP_SIZE = 32;
 const RECORD_SIZE = 64;
 const HASH_SIZE = 32;
+const KEY_SIZE = 32;
+const NONCE_SIZE = 12;
+const TAG_SIZE = 16;
 /** The same numbers as SimulatedAir::Side in simulated_radio.hpp. */
 const DEVICE = 0;
 const GATEWAY = 1;
@@ -54,6 +59,7 @@ interface HardwareExports {
   wait_ms: (milliseconds: number) => void;
   radio_send: (side: Side, size: number) => number;
   radio_receive: (side: Side, timeoutMs: number) => number;
+  radio_intrude: (size: number) => void;
   set_in_reach: (inReach: number) => void;
   now_micros: () => number;
   set_minute: (minute: number) => void;
@@ -72,6 +78,9 @@ interface DeviceExports {
   memory: WebAssembly.Memory;
   [INITIALIZE]?: () => void;
   boot: () => number;
+  key_address: () => number;
+  pair: () => number;
+  see_lid: (isOpen: number) => void;
   start_trip: (profile: Profile, seconds: number) => number;
   show_trip: () => void;
   sound: () => number;
@@ -100,6 +109,8 @@ interface DeviceExports {
 interface GatewayExports {
   memory: WebAssembly.Memory;
   [INITIALIZE]?: () => void;
+  key_address: () => number;
+  pair: () => number;
   listen: () => number;
 }
 
@@ -127,6 +138,9 @@ export class Hardware {
   readonly #exports: HardwareExports;
   /** What the gateway does while the device waits for an answer. */
   onDeviceListens: (() => void) | undefined;
+  batteryMillivolts = 5150;
+  /** The last message of the logger, as anyone nearby can receive it. */
+  lastSent: Uint8Array | undefined;
 
   /** `sectors` is the memory for records. */
   constructor(modules: Modules, sectors: number, seed: number) {
@@ -171,6 +185,12 @@ export class Hardware {
   }
   setInReach(inReach: boolean): void {
     this.#exports.set_in_reach(Number(inReach));
+  }
+  /** Someone else sends this to the gateway. */
+  intrude(message: Uint8Array): void {
+    const { memory, transfer_address: address } = this.#exports;
+    new Uint8Array(memory.buffer, address(), message.length).set(message);
+    this.#exports.radio_intrude(message.length);
   }
   setMinute(minute: number): void {
     this.#exports.set_minute(minute);
@@ -217,6 +237,7 @@ export class Hardware {
       now_micros: chip.now_micros,
       radio_send: (address: number, size: number) => {
         transfer(size).set(inDevice(address, size));
+        if (side === DEVICE) this.lastSent = inDevice(address, size).slice();
         return chip.radio_send(side, size);
       },
       radio_receive: (address: number, timeoutMs: number) => {
@@ -229,14 +250,42 @@ export class Hardware {
         inDevice(out, 32).set(sha256(inDevice(address, size)));
         return 1;
       },
+      battery_millivolts: () => this.batteryMillivolts,
+      /** The arguments in the order of aes_gcm in device.cpp. */
+      aes_gcm: (...numbers: number[]) => {
+        const [open = 0, key = 0, nonce = 0, extra = 0, extraSize = 0, input = 0, size = 0] =
+          numbers;
+        const out = numbers[7] ?? 0;
+        const cipher = gcm(
+          inDevice(key, KEY_SIZE).slice(),
+          inDevice(nonce, NONCE_SIZE).slice(),
+          inDevice(extra, extraSize).slice(),
+        );
+        const message = inDevice(input, size).slice();
+        try {
+          const result = open ? cipher.decrypt(message) : cipher.encrypt(message);
+          inDevice(out, open ? size - TAG_SIZE : size + TAG_SIZE).set(result);
+          return 1;
+        } catch {
+          return 0; // the tag is wrong, so nobody with the key made this
+        }
+      },
     };
   }
 }
 
 /** The numbers in the order that device.cpp passes them. */
 function toReading(seconds: number, numbers: readonly number[]): Reading {
-  const [load = 0, loadStatus = 0, loadCalibration = 0, air = 0, airStatus = 0, alarm = 0] =
-    numbers;
+  const [
+    load = 0,
+    loadStatus = 0,
+    loadCalibration = 0,
+    air = 0,
+    airStatus = 0,
+    alarm = 0,
+    lid = 0,
+    battery = 0,
+  ] = numbers;
   return {
     seconds,
     load,
@@ -245,6 +294,8 @@ function toReading(seconds: number, numbers: readonly number[]): Reading {
     air,
     airStatus: airStatus as SensorStatus,
     alarm: alarm as Alarm,
+    lid: lid as Lid,
+    battery,
   };
 }
 
@@ -282,6 +333,16 @@ export class Gateway {
     this.#exports = instance.exports as unknown as GatewayExports;
     this.#exports[INITIALIZE]?.();
     hardware.onDeviceListens = () => this.#exports.listen();
+  }
+
+  pair(key: Uint8Array): void {
+    new Uint8Array(this.#exports.memory.buffer, this.#exports.key_address(), KEY_SIZE).set(key);
+    if (!this.#exports.pair()) throw new Error("The gateway did not store the key");
+  }
+
+  /** Listens for one message. Returns whether the gateway accepted it. */
+  listen(): boolean {
+    return this.#exports.listen() !== 0;
   }
 
   #copy(address: number, size: number): Uint8Array {
@@ -357,6 +418,16 @@ export class Device {
       this.#exports.show_trip();
     }
     this.#loadCalibration();
+  }
+
+  /** Stores the radio key in flash. */
+  pair(key: Uint8Array): void {
+    new Uint8Array(this.#exports.memory.buffer, this.#exports.key_address(), KEY_SIZE).set(key);
+    if (!this.#exports.pair()) throw new Error("The device did not store the key");
+  }
+
+  seeLid(isOpen: boolean): void {
+    this.#exports.see_lid(Number(isOpen));
   }
 
   /** Erases the log for a new trip. Returns false if the gateway does not have everything yet. */

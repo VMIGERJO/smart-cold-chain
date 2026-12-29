@@ -48,6 +48,9 @@ public:
     // The airtime that one side used in the last hour.
     std::uint64_t LastHour(Side side) const;
 
+    // Someone else, close by, sends this. It costs the two sides no airtime.
+    void Intrude(Side to, const cold_chain::Message& message) { arrived_[to] = message; }
+
     std::uint64_t NowMicros() override { return now_micros_; }
     bool Send(Side from, const cold_chain::Message& message);
     bool Receive(Side to, cold_chain::Message& message, std::uint32_t timeout_ms);

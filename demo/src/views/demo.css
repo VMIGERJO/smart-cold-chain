@@ -339,6 +339,11 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+.bytes {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
 .checked {
   padding: 0.75rem 1rem;
   border-left: 5px solid var(--data);

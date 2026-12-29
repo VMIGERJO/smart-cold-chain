@@ -91,6 +91,13 @@ TO_PAGE(radio_receive) std::uint32_t radio_receive(int side, std::uint32_t timeo
     std::copy_n(message.bytes.begin(), message.size, transfer.begin());
     return message.size;
 }
+// Someone else sends a message to the gateway.
+TO_PAGE(radio_intrude) void radio_intrude(std::uint32_t size) {
+    cold_chain::Message message;
+    message.size = std::min<std::uint32_t>(size, message.bytes.size());
+    std::copy_n(transfer.begin(), message.size, message.bytes.begin());
+    air->Intrude(SimulatedAir::kGateway, message);
+}
 TO_PAGE(set_in_reach) void set_in_reach(int in_reach) { air->SetInReach(in_reach != 0); }
 TO_PAGE(now_micros) double now_micros() { return static_cast<double>(air->NowMicros()); }
 TO_PAGE(set_minute) void set_minute(std::uint32_t minute) {

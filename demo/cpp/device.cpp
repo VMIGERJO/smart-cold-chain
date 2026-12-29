@@ -29,14 +29,21 @@ FROM_BOARD(radio_send) bool radio_send(const std::uint8_t* data, std::uint32_t s
 // Returns the size of the message, or 0 if none arrived in time.
 FROM_BOARD(radio_receive) std::uint32_t radio_receive(std::uint8_t* data, std::uint32_t timeout_ms);
 FROM_BOARD(sha256) bool sha256(const std::uint8_t* data, std::uint32_t size, std::uint8_t* out);
+FROM_BOARD(aes_gcm)
+bool aes_gcm(int open, const std::uint8_t* key, const std::uint8_t* nonce, const std::uint8_t* extra,
+             std::uint32_t extra_size, const std::uint8_t* in, std::uint32_t size,
+             std::uint8_t* out);
+// The voltage of the battery pack.
+FROM_BOARD(battery_millivolts) std::uint32_t battery_millivolts();
 FROM_BOARD(on_measured)
 void on_measured(std::uint32_t seconds, std::int32_t load, std::uint32_t load_status,
                  std::uint32_t load_calibration, std::int32_t air, std::uint32_t air_status,
-                 std::uint32_t alarm);
+                 std::uint32_t alarm, std::uint32_t lid, std::uint32_t battery);
 FROM_BOARD(on_record)
 void on_record(std::uint32_t sequence, std::uint32_t seconds, std::int32_t load,
                std::uint32_t load_status, std::uint32_t load_calibration, std::int32_t air,
-               std::uint32_t air_status, std::uint32_t alarm);
+               std::uint32_t air_status, std::uint32_t alarm, std::uint32_t lid,
+               std::uint32_t battery);
 FROM_BOARD(on_calibration_point)
 void on_calibration_point(std::uint32_t number, std::int32_t measured, std::int32_t reference);
 FROM_BOARD(on_trip)
@@ -96,6 +103,14 @@ public:
     std::uint64_t NowMicros() override { return static_cast<std::uint64_t>(now_micros()); }
 };
 
+class PageBattery : public BatteryGauge {
+public:
+    bool Read(std::uint32_t& millivolts) override {
+        millivolts = battery_millivolts();
+        return true;
+    }
+};
+
 class PageSink : public RecordSink {
 public:
     void OnRecord(const Record& record) override {
@@ -103,7 +118,8 @@ public:
         on_record(record.sequence, reading.unix_seconds, reading.load.centi_celsius,
                   static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
                   reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status),
-                  static_cast<std::uint32_t>(reading.alarm));
+                  static_cast<std::uint32_t>(reading.alarm), static_cast<std::uint32_t>(reading.lid),
+                  reading.battery * kBatteryStepMillivolts);
     }
 };
 
@@ -112,9 +128,22 @@ bool PageSha256(const std::uint8_t* data, std::size_t size, Digest& out) {
     return sha256(data, size, out.data());
 }
 
+// So does the encryption.
+constexpr Aes256Gcm kPageCipher{
+    [](const RadioKey& key, const Nonce& nonce, const std::uint8_t* extra, std::size_t extra_size,
+       const std::uint8_t* in, std::size_t size, std::uint8_t* out) {
+        return aes_gcm(0, key.data(), nonce.data(), extra, extra_size, in, size, out);
+    },
+    [](const RadioKey& key, const Nonce& nonce, const std::uint8_t* extra, std::size_t extra_size,
+       const std::uint8_t* in, std::size_t size, std::uint8_t* out) {
+        return aes_gcm(1, key.data(), nonce.data(), extra, extra_size, in, size, out);
+    }};
+
 struct Device {
-    // The last sector holds the calibrations, and the two before it the trips.
-    Partition records{0, flash_size() - 3 * kSectorSize};
+    // The last sector holds the calibrations, the two before it the trips, and the two before those
+    // the radio key.
+    Partition records{0, flash_size() - 5 * kSectorSize};
+    Partition key_slots{flash_size() - 5 * kSectorSize, 2 * kSectorSize};
     Partition trip_slots{flash_size() - 3 * kSectorSize, 2 * kSectorSize};
     Partition calibrations{flash_size() - kSectorSize, kSectorSize};
     BoardBus bus;
@@ -123,10 +152,16 @@ struct Device {
     RecordLog log{records, PageSha256};
     BoardRadio radio;
     TripKeeper trips{trip_slots, log, PageSha256};
-    RecordSender sender{log, radio, radio, LoraSettings{}};
+    RadioKeys keys{key_slots, PageSha256};
+    DeviceSeal seal{keys, kPageCipher};
+    RecordSender sender{log, radio, seal, radio, LoraSettings{}};
     CalibrationStore store{calibrations, PageSha256};
     std::optional<ModelPredictor> predictor{std::in_place, PageSha256};
-    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, *predictor}};
+    LidWatch lid;
+    std::uint32_t lid_ms = 0;
+    PageBattery battery;
+    Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, *predictor, lid, battery}};
+    RadioKey new_key{};
     Calibration new_calibration;
     bool model_is_damaged = false;
     // For the display. Not measured yet after the power comes on.
@@ -141,7 +176,21 @@ Device device;
 extern "C" {
 
 // Returns a TripStatus. A new device has no trip yet.
-TO_PAGE(boot) int boot() { return static_cast<int>(device.logger.Boot()); }
+TO_PAGE(boot) int boot() {
+    device.keys.Load();
+    return static_cast<int>(device.logger.Boot());
+}
+
+// The page writes a key here, and then calls pair. On the board it comes over the USB cable.
+TO_PAGE(key_address) std::uint8_t* key_address() { return device.new_key.data(); }
+TO_PAGE(pair) bool pair() { return device.keys.Change(device.new_key, false); }
+
+// The switch at the lid, for a second. On the board a task looks at it all the time.
+TO_PAGE(see_lid) void see_lid(int is_open) {
+    for (int i = 0; i < 20; ++i, device.lid_ms += 50) {
+        device.lid.Update(is_open == 0, device.lid_ms);
+    }
+}
 
 // Starts a trip and erases the records of the last one. Returns a StartStatus.
 TO_PAGE(start_trip) int start_trip(std::uint32_t profile, std::uint32_t seconds) {
@@ -191,7 +240,8 @@ TO_PAGE(measure) void measure(std::uint32_t seconds) {
     on_measured(seconds, reading.load.centi_celsius,
                 static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
                 reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status),
-                static_cast<std::uint32_t>(reading.alarm));
+                static_cast<std::uint32_t>(reading.alarm), static_cast<std::uint32_t>(reading.lid),
+                reading.battery * kBatteryStepMillivolts);
 }
 
 // Returns 0 only when the reading is safely in flash.
@@ -230,6 +280,8 @@ TO_PAGE(draw_screen) const std::uint8_t* draw_screen() {
     const std::uint32_t next = device.log.NextSequence();
     const std::uint32_t confirmed = device.sender.ConfirmedUpTo();
     facts.not_sent = next > confirmed ? next - confirmed : 0;
+    facts.lid_is_open = device.lid.IsOpen();
+    facts.is_paired = device.sender.HasKey();
     facts.clock_is_set = true;
     facts.forecast_is_off = device.model_is_damaged;
     device.picture = Picture{};

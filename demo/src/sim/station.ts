@@ -16,6 +16,9 @@ import {
 /** 16 sectors hold 1,024 records. The planned board has 64 times more. */
 const SECTORS = 16;
 const RECORD_BYTES = 64;
+/** For the whole pack of three cells, in millivolts. */
+const GOOD_BATTERY = 5150;
+const LOW_BATTERY = 4200;
 /** An invented moment: 15 January 2027, 08:00 UTC. */
 const FIRST_START = 1_800_000_000;
 /** Hundredths of a degree. The corners and the middle of the range of CC-01. */
@@ -27,6 +30,9 @@ export interface Restart extends RestartCheck {
   /** The unfinished write left half a record behind, which the device skipped. */
   skippedHalf: boolean;
 }
+
+/** The same message once more, or one with a changed bit. */
+export type Intrusion = "repeated" | "changed";
 
 export const minuteOf = (trip: Trip, reading: Reading): number =>
   (reading.seconds - trip.started) / 60;
@@ -76,6 +82,11 @@ export interface Snapshot {
   sending: SendStatus;
   /** Seconds that the device was transmitting in the last hour. */
   airtime: number;
+  batteryLow: boolean;
+  /** The last message of the logger, as anyone nearby can receive it. */
+  lastSent: Uint8Array | undefined;
+  /** What happened to the last message that someone else sent to the gateway. */
+  intrusion: { kind: Intrusion; accepted: boolean } | undefined;
 }
 
 /** The cool box, the simulated hardware, the gateway, and the device while it has power. */
@@ -102,6 +113,11 @@ export class Station {
     this.#gateway = new Gateway(modules, this.#hardware);
     const device = new Device(modules, this.#hardware);
     this.#device = device;
+    // A new key for every visit. On real boards this goes over their USB cables.
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    device.pair(key);
+    this.#gateway.pair(key);
+    device.seeLid(false);
     device.startTrip(Profile.cold, FIRST_START);
     this.#pack(Profile.cold, FIRST_CHOICE);
     this.#state = {
@@ -115,6 +131,9 @@ export class Station {
       outOfReach: false,
       airtime: 0,
       modelDamaged: false,
+      batteryLow: false,
+      lastSent: undefined,
+      intrusion: undefined,
     };
   }
 
@@ -140,6 +159,9 @@ export class Station {
     | "outOfReach"
     | "airtime"
     | "modelDamaged"
+    | "batteryLow"
+    | "lastSent"
+    | "intrusion"
   > {
     if (!device.trip) throw new Error("The device has no trip");
     return {
@@ -193,10 +215,8 @@ export class Station {
     if (!this.#device) return;
     if (!this.#state.full) this.#record(this.#device);
     // Still the same device, unless the power just failed.
-    if (this.#device) {
-      this.#send(this.#device);
-      this.#lookAhead(this.#device);
-    }
+    if (this.#device) this.#send(this.#device);
+    if (this.#device) this.#lookAhead(this.#device);
   }
 
   #record(device: Device): void {
@@ -223,13 +243,22 @@ export class Station {
   }
 
   #send(device: Device): void {
-    const sending = device.send();
+    let sending;
+    try {
+      sending = device.send();
+    } catch (error) {
+      // The first message after a start writes to flash too.
+      if (!(error instanceof PowerCut)) throw error;
+      this.#powerOff();
+      return;
+    }
     const received = this.received ? this.#gateway.received : [];
     this.#state = {
       ...this.#state,
       sending,
       received: received.length,
       receivedWrong: countWrong(this.#confirmed, received),
+      lastSent: this.#hardware.lastSent,
       airtime: this.#hardware.airtime,
     };
   }
@@ -296,6 +325,7 @@ export class Station {
     this.#pack(profile, choice);
     this.#confirmed = [];
     this.#state = { ...this.#state, ...this.#newTrip(device, choice), lidOpen: false };
+    this.setLidOpen(false);
   }
 
   /** Someone presses the button on the device. */
@@ -319,6 +349,7 @@ export class Station {
     this.#hardware.restorePower();
     const device = new Device(this.#modules, this.#hardware);
     this.#device = device;
+    device.seeLid(this.#state.lidOpen);
     if (this.#state.modelDamaged) device.loadModel(true);
     const records = device.readAll();
     const check = checkRestart(this.#confirmed, records, this.#unfinished);
@@ -352,7 +383,29 @@ export class Station {
     this.#state = { ...this.#state, modelDamaged, signals: this.#device?.signals };
   }
   setLidOpen(lidOpen: boolean): void {
-    this.#state = { ...this.#state, lidOpen };
+    this.#device?.seeLid(lidOpen);
+    this.#state = { ...this.#state, lidOpen, signals: this.#device?.signals };
+  }
+  setBatteryLow(batteryLow: boolean): void {
+    this.#hardware.batteryMillivolts = batteryLow ? LOW_BATTERY : GOOD_BATTERY;
+    this.#state = { ...this.#state, batteryLow };
+  }
+  /** Someone who recorded the last message sends it again, perhaps with one changed bit. */
+  intrude(kind: Intrusion): void {
+    const message = this.#hardware.lastSent?.slice();
+    if (!message) return;
+    if (kind === "changed") {
+      const place = message.length - 1 - this.#pick(message.length - 9);
+      const bytes = new DataView(message.buffer);
+      bytes.setUint8(place, bytes.getUint8(place) ^ (1 << this.#pick(8)));
+      // With the highest number, or it would be refused as an old message.
+      bytes.setUint32(5, 0xffffffff, true);
+    }
+    this.#hardware.intrude(message);
+    this.#state = {
+      ...this.#state,
+      intrusion: { kind, accepted: this.#gateway.listen() },
+    };
   }
   setUnplugged(unplugged: boolean): void {
     this.#hardware.setLoadPlugged(!unplugged);

@@ -39,6 +39,8 @@ describe("a report from the gateway's own Python code", () => {
       const warm = records.find((r) => r.load > stored.high)!;
       expect(trip.summary.alarms[0]).toMatchObject({ kind: "too_warm", from: warm.seconds });
       expect(trip.summary.silences).toHaveLength(1);
+      expect(trip.summary.lid_openings?.[0]?.from).toBe(stored.started);
+      expect(trip.summary.battery_millivolts).toBe(5150);
     }
   });
 

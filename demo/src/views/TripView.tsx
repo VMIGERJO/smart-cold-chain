@@ -38,6 +38,8 @@ function toTemperatures(trip: TripData): Temperatures {
 }
 
 function facts({ summary }: TripData): [string, string][] {
+  const { battery_millivolts: battery, battery_low_since: lowSince } = summary;
+  const measured = battery ? `${(battery / 1000).toFixed(2)} V` : "Not measured";
   return [
     ["Lowest", orNone(summary.lowest)],
     ["Highest", orNone(summary.highest)],
@@ -47,6 +49,9 @@ function facts({ summary }: TripData): [string, string][] {
     ["Too warm", summary.readings_too_warm.toLocaleString("en")],
     ["Failed", summary.readings_failed.toLocaleString("en")],
     ["Not calibrated", summary.readings_not_calibrated.toLocaleString("en")],
+    ...(battery === undefined
+      ? []
+      : [["Battery", lowSince ? `${measured}, low` : measured] satisfies [string, string]]),
   ];
 }
 
@@ -57,12 +62,14 @@ interface Event {
 }
 
 function Events({ trip }: { trip: TripData }): ComponentChildren {
-  const { alarms, silences } = trip.summary;
+  const { alarms, silences, lid_openings: openings = [] } = trip.summary;
   const events: Event[] = [
     ...alarms.map(({ kind, from, to }) => ({ what: `ALARM: ${alarmText[kind]}`, from, to })),
     ...silences.map(({ from, to }) => ({ what: "No readings", from, to })),
+    ...openings.map(({ from, to }) => ({ what: "Lid open", from, to })),
   ].toSorted((a, b) => a.from - b.from);
-  if (events.length === 0) return <p>No alarms, and no interruptions.</p>;
+  if (events.length === 0)
+    return <p>No alarms, no interruptions, and the lid stayed closed.</p>;
   return (
     <div className="wide">
       <table>
@@ -131,7 +138,7 @@ export function TripView({ trip }: { trip: TripData }): ComponentChildren {
           </div>
         ))}
       </dl>
-      <h3>Alarms and interruptions</h3>
+      <h3>What happened</h3>
       <Events trip={trip} />
       {summary.mean_kinetic_temperature !== null && (
         <p className="small">

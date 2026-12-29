@@ -15,6 +15,7 @@
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build && bun run dashboard"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.5.0",
     "@noble/ed25519": "^3.3.0",
     "@noble/hashes": "^2.5.1",
     "@vmigerjo/ui-kit": "https://github.com/VMIGERJO/ui-kit/releases/download/v0.2.0/vmigerjo-ui-kit-0.2.0.tgz",

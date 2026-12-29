@@ -24,6 +24,10 @@ export interface TripData {
     mean_kinetic_temperature: number | null;
     alarms: { kind: "too_cold" | "too_warm" | "no_reading"; from: number; to: number | null }[];
     silences: { from: number; to: number }[];
+    /** These three are missing for a logger with older firmware. */
+    lid_openings?: { from: number; to: number }[];
+    battery_millivolts?: number | null;
+    battery_low_since?: number | null;
   };
   readings: [seconds: number, load: number | null, air: number | null][];
 }

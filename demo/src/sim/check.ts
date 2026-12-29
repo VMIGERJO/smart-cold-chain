@@ -15,7 +15,9 @@ const same = (a: Reading, b: Reading): boolean =>
   a.loadCalibration === b.loadCalibration &&
   a.air === b.air &&
   a.airStatus === b.airStatus &&
-  a.alarm === b.alarm;
+  a.alarm === b.alarm &&
+  a.lid === b.lid &&
+  a.battery === b.battery;
 
 /** Readings that the gateway has, but not as the device stored them. Must be 0. */
 export const countWrong = (

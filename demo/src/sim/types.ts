@@ -9,12 +9,18 @@ export const SendStatus = {
   disagrees: 3,
   radioError: 4,
   logError: 5,
+  noKey: 6,
+  sealError: 7,
 } as const;
 export type SendStatus = (typeof SendStatus)[keyof typeof SendStatus];
 
 /** The same numbers as Alarm in record.hpp. */
 export const Alarm = { none: 0, tooCold: 1, tooWarm: 2, noReading: 3 } as const;
 export type Alarm = (typeof Alarm)[keyof typeof Alarm];
+
+/** The same numbers as Lid in record.hpp. Opened: at some moment since the reading before. */
+export const Lid = { unknown: 0, closed: 1, opened: 2 } as const;
+export type Lid = (typeof Lid)[keyof typeof Lid];
 
 /** The same numbers as Warning in forecast.hpp. */
 export const Warning = { none: 0, coldSoon: 1, warmSoon: 2 } as const;
@@ -76,6 +82,9 @@ export interface Reading {
   airStatus: SensorStatus;
   /** The alarm that was on after this reading. */
   alarm: Alarm;
+  lid: Lid;
+  /** The voltage of the battery pack in millivolts, or 0. */
+  battery: number;
 }
 
 export interface StoredRecord extends Reading {

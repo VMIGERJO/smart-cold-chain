@@ -22,6 +22,8 @@ const parts: { name: string; text: string; kind: Kind }[] = [
     text: "Keeps stored readings safe when the power fails",
     kind: "real",
   },
+  { name: "Lid switch", text: "Notes in each record whether the lid was open", kind: "real" },
+  { name: "Battery warning", text: "Warns when the cells are nearly empty", kind: "real" },
   { name: "Memory chip", text: "Follows the rules of real flash memory", kind: "stand-in" },
   {
     name: "Calibration",
@@ -29,6 +31,11 @@ const parts: { name: string; text: string; kind: Kind }[] = [
     kind: "real",
   },
   { name: "Radio link", text: "Sends readings, and catches up after an outage", kind: "real" },
+  {
+    name: "Encryption",
+    text: "Hides the radio messages, and refuses old or changed ones",
+    kind: "real",
+  },
   { name: "Radio", text: "Takes as long as a real one, and can lose reach", kind: "stand-in" },
   { name: "Gateway", text: "Checks that every reading arrives unchanged", kind: "real" },
   { name: "Alarm", text: "Warns at a limit, or when a probe fails", kind: "real" },
