@@ -1,7 +1,6 @@
 name: check
 on:
   push:
-    branches-ignore: [m7-firmware]  # TEMPORARY
   workflow_dispatch:
 permissions:
   contents: read
