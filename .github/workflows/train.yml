@@ -20,7 +20,7 @@ jobs:
       - run: cmake --build build --target cold_chain_forecast
       - run: build/cold_chain_forecast samples build/samples
       - run: pipx install uv==0.9.7
-      - run: uv run --no-project --python 3.13 --with tensorflow==2.22.1 model/train.py build/samples build/model
+      - run: uv run --no-project --python 3.13 --with tensorflow==2.22.1 --with numpy==2.3.5 model/train.py build/samples build/model
       - uses: actions/upload-artifact@v7
         with:
           name: model
