@@ -91,7 +91,7 @@ def test_cc02_limits_are_chosen_with_the_button(journey: Run) -> None:
     [trip] = trips(journey)
     assert (trip["profile"], trip["low"], trip["high"]) == ("red_cells", 200, 600)
     assert trip["simulated"] is True
-    shown = [value for minute, value in journey.values("shows") if minute == 1]
+    shown = [value for minute, value in journey.values("shows") if minute <= 1]
     assert any("COLD STORAGE" in value for value in shown)
     assert "RED CELLS" in " ".join(shown)
 

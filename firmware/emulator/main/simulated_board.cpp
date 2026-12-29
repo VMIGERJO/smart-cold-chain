@@ -12,6 +12,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "soc/timer_group_reg.h"
 #include "test_support.hpp"
 
 using namespace cold_chain;
@@ -51,9 +52,20 @@ IRAM_ATTR void Park() {
     }
 }
 
+// QEMU has one watchdog for several chips, and takes over the settings only when this bit is written.
+// The ESP32-S3 doesn't have it, so ESP-IDF doesn't write it, and the watchdog would never go off.
+void ApplyWatchdogSettings() {
+    constexpr std::uint32_t kConfigUpdate = 1U << 22U;
+    constexpr std::uint32_t kKey = 0x50D83AA1;
+    REG_WRITE(TIMG_WDTWPROTECT_REG(0), kKey);
+    REG_WRITE(TIMG_WDTCONFIG0_REG(0), REG_READ(TIMG_WDTCONFIG0_REG(0)) | kConfigUpdate);
+    REG_WRITE(TIMG_WDTWPROTECT_REG(0), 0);
+}
+
 }  // namespace
 
 SimulatedBoard::SimulatedBoard() {
+    ApplyWatchdogSettings();
     ets_set_appcpu_boot_addr(reinterpret_cast<std::uint32_t>(&Park));
     probes_.Add(kLoadProbe, 0);
     probes_.Add(kAirProbe, 0);

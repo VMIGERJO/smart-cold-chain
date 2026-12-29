@@ -81,6 +81,8 @@ Taken from the documentation of the makers. Check them on the first board.
 
 QEMU is a program that imitates a chip and runs the same compiled code. Espressif's version has the flash, serial ports, timers, watchdog and SHA-256 of the ESP32-S3. Its pins and its general SPI bus don't work, so the simulated probes, radio chip and display are compiled into the program, below the drivers.
 
+The watchdog needs help too. QEMU copies its settings only when the program writes a bit that the ESP32-S3 doesn't have, so with ESP-IDF alone it never goes off. The emulator program writes that bit once at the start. The timeout, the restart and what the logger does afterwards are the real code.
+
 `cold_chain_bench` on the host plays the rest: the cool box, the gateway's side of the radio, a finger on the button, and the power cable. It pulls the power by killing QEMU, and keeps the file with the flash. The Python gateway receives the records from it, and exports the signed report at the end.
 
 The emulated chip skips the time in which it only waits, so a trip of hours takes minutes. That works only when both processor cores wait. The board leaves the second one off, but QEMU always runs it, so the emulator program puts it to sleep first.
@@ -92,4 +94,5 @@ The emulated chip skips the time in which it only waits, so a trip of hours take
 - **Real pins, SPI, sleep and USB** were compiled, but never ran.
 - **The lid switch has no driver**, and the battery voltage is not measured, so nothing warns of a battery that is almost empty.
 - **While old records are being sent**, up to a quarter of a minute, the menu reacts late. The button still stops the sound.
+- **After a restart the display counts every reading as not sent**, until the gateway answers. That takes two or three minutes.
 - **The display needs a changing signal every second.** During a hang it gets none for 30 seconds.

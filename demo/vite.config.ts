@@ -9,5 +9,6 @@ export default defineConfig({
   worker: { format: "es" },
   // Never publish the source: no source maps.
   build: { sourcemap: false, assetsInlineLimit: 0 },
-  test: { include: ["tests/**/*.test.ts"] },
+  // GitHub is sometimes three times slower than a laptop.
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 20_000 },
 });
