@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { Screen } from "./Screen.tsx";
 import type { StationControl } from "./use-station.ts";
 
 export function AlarmPanel({ control }: { control: StationControl }): ComponentChildren {
@@ -6,7 +7,6 @@ export function AlarmPanel({ control }: { control: StationControl }): ComponentC
   const { signals, trip } = state;
   const onOff = (on: boolean | undefined): string => (on ? "On" : "Off");
   const facts: [string, string][] = [
-    ["Display", signals?.text ?? "Off"],
     ["Light", onOff(signals?.light)],
     ["Buzzer", onOff(signals?.sound)],
   ];
@@ -19,6 +19,7 @@ export function AlarmPanel({ control }: { control: StationControl }): ComponentC
         failed readings in a row. To see it sooner, open the lid. The display can also show a
         warning beforehand, which comes from the forecast.
       </p>
+      <Screen dots={signals?.screen} text={signals?.text ?? "Off"} />
       <dl className="results">
         {facts.map(([name, value]) => (
           <div key={name}>

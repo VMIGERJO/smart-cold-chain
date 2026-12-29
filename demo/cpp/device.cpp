@@ -129,6 +129,8 @@ struct Device {
     Logger logger{{load, air, kLoadProbe, bus, log, trips, sender, store, *predictor}};
     Calibration new_calibration;
     bool model_is_damaged = false;
+    // For the display. Not measured yet after the power comes on.
+    SensorReading last_load{0, SensorStatus::kNotMeasured, 0};
     Picture picture;
 };
 
@@ -185,6 +187,7 @@ TO_PAGE(store_calibration) int store_calibration(std::uint32_t seconds) {
 
 TO_PAGE(measure) void measure(std::uint32_t seconds) {
     const Reading& reading = device.logger.Measure(seconds, true);
+    device.last_load = reading.load;
     on_measured(seconds, reading.load.centi_celsius,
                 static_cast<std::uint32_t>(reading.load.status), reading.load.calibration,
                 reading.air.centi_celsius, static_cast<std::uint32_t>(reading.air.status),
@@ -219,16 +222,14 @@ TO_PAGE(light) int light() { return device.logger.Output().light; }
 TO_PAGE(display) const char* display() { return device.logger.Output().text; }
 // Draws the display of the logger, with the code that the board uses. The answer points to its dots:
 // 144 lines of 21 bytes, the leftmost dot in the lowest bit, and a 1 is white.
-TO_PAGE(draw_screen) const std::uint8_t* draw_screen(int measured) {
+TO_PAGE(draw_screen) const std::uint8_t* draw_screen() {
     ReadingFacts facts;
     facts.banner = device.logger.Output().text;
-    if (measured) {
-        facts.load = device.logger.LastReading().load;
-    } else {
-        facts.load.status = SensorStatus::kNotMeasured;
-    }
+    facts.load = device.last_load;
     facts.trip = &device.trips.Current();
-    facts.not_sent = device.sender.NotSent();
+    const std::uint32_t next = device.log.NextSequence();
+    const std::uint32_t confirmed = device.sender.ConfirmedUpTo();
+    facts.not_sent = next > confirmed ? next - confirmed : 0;
     facts.clock_is_set = true;
     facts.forecast_is_off = device.model_is_damaged;
     device.picture = Picture{};

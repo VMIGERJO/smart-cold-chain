@@ -42,8 +42,8 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   { name: "Forecast", text: "A small AI model that sees a limit coming", kind: "real" },
   {
     name: "Chip emulator",
-    text: "Runs the complete firmware as the chip would",
-    kind: "planned",
+    text: "Runs the complete firmware on a simulated ESP32-S3, in the tests on GitHub",
+    kind: "stand-in",
   },
   {
     name: "Real hardware",

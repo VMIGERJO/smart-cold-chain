@@ -43,12 +43,17 @@ export interface Trip {
   high: number;
 }
 
+/** The dots of the display, as in picture.hpp. */
+export const SCREEN = { width: 168, height: 144 } as const;
+
 /** What the device does to get attention. */
 export interface Signals {
   sound: boolean;
   light: boolean;
-  /** On its display. */
+  /** The first line on its display. */
   text: string;
+  /** The whole display: SCREEN.height lines, the leftmost dot in the lowest bit, 1 is white. */
+  screen: Uint8Array;
 }
 
 /** The original bytes of a trip, as the gateway received them. */

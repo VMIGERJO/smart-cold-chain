@@ -31,6 +31,15 @@
   gap: 0.5rem;
   font-variant-numeric: tabular-nums;
 }
+/* Reflective display: dark dots on light grey, in dark mode too. */
+.device-screen {
+  align-self: center;
+  width: min(100%, 336px);
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: #cdd3cc;
+  image-rendering: pixelated;
+}
 .now dt,
 .results dt {
   font-size: 0.85rem;

@@ -2,7 +2,7 @@
 
 A battery-powered sensor that travels with blood, vaccines or medicines, stores every reading and warns before a temperature limit is broken.
 
-Status: milestones M1 to M6 are done in simulation: two simulated probes, a log that survives power cuts, a three-point calibration, a radio link that catches up after an outage, alarms, a gateway with a dashboard and signed reports, practice trips from a heat model, and a forecast by a small AI model. Nothing has run on a real board yet.
+Status: all milestones are done in simulation. The complete firmware measures, stores, warns, sends and looks ahead in an emulated ESP32-S3, through power cuts and lost connections, and a signed report comes out at the end. Nothing has run on a real board yet. The hardware gates below come next.
 
 Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the browser, on simulated hardware.
 
@@ -14,12 +14,15 @@ Live demo: https://coldchain.jordivanmigerode.be. It runs this code in the brows
 - [Design of the gateway and the signed report](docs/gateway.md)
 - [Design of the heat model and the practice trips](docs/heat-model.md)
 - [Design of the forecast](docs/forecast.md)
+- [Design of the firmware](docs/firmware.md)
+- [Environmental test plan](docs/environmental-test-plan.md)
 - [M1 test report](docs/test-report-m1.md)
 - [M2 test report](docs/test-report-m2.md)
 - [M3 test report](docs/test-report-m3.md)
 - [M4 test report](docs/test-report-m4.md)
 - [M5 test report](docs/test-report-m5.md)
 - [M6 test report](docs/test-report-m6.md)
+- [M7 test report](docs/test-report-m7.md)
 
 ## Milestones
 
@@ -31,7 +34,7 @@ These need no hardware. Mocks, which are software stand-ins, replace the parts, 
 - [x] M4: Dashboard, alarm profiles and signed export, shown end to end with a simulated cool box
 - [x] M5: Practice runs from a heat model, with different loads, ice packs and lid openings
 - [x] M6: AI model trained on simulated runs and compared with a straight-line trend; the alarm still works when the model fails
-- [ ] M7: Firmware run in Espressif's ESP32-S3 emulator on GitHub, and environmental test plan written
+- [x] M7: Firmware run in Espressif's ESP32-S3 emulator on GitHub, and environmental test plan written
 
 ## Hardware gates
 
@@ -52,11 +55,13 @@ These come last, after all milestones. Until its gate is passed, a result that d
 | `firmware/components/cold_chain_core` | Device logic in C++17, without hardware calls |
 | `firmware/components/cold_chain_model` | The AI model, and the code that runs it with LiteRT for Microcontrollers |
 | `model` | Trains that model with TensorFlow, on GitHub |
-| `firmware/components/esp_platform` | The parts of that logic that need the ESP32: flash and SHA-256 |
-| `firmware/logger` | The program for the board. It stores records, without sensors or radio so far |
-| `firmware/stack_check` | Checks that ESP-IDF, RadioLib, LiteRT and the AI model build together. Not for a board |
-| `tests` | Tests for a laptop, with simulated flash, probes and radio |
-| `simulation` | A heat model of a cool box, practice trips made with it, and a whole trip as a program: device, radio and gateway board, on simulated parts |
+| `firmware/components/cold_chain_radio` | The driver for the SX1262 radio, on RadioLib |
+| `firmware/components/esp_platform` | What needs the ESP32: flash, SHA-256, clock, pins, SPI and USB |
+| `firmware/components/cold_chain_app` | The main program of the logger: its tasks and the watchdog |
+| `firmware/logger`, `firmware/gateway` | The programs for the two boards |
+| `firmware/emulator` | The logger for the emulator, with simulated chips below the drivers |
+| `tests` | Tests for a laptop, with simulated flash, probes, radio and display |
+| `simulation` | A heat model of a cool box, practice trips made with it, and a whole trip as a program: device, radio and gateway board, on simulated parts. Also the bench around the emulator |
 | `gateway` | Storage, dashboard and signed reports, in Python. See [its README](gateway/README.md) |
 | `demo` | The live demo: this code compiled for a browser, and the screens of the dashboard. See [its README](demo/README.md) |
 
@@ -68,7 +73,7 @@ Needs CMake, Ninja and a C++17 compiler. GoogleTest and LiteRT for Microcontroll
 cmake -G Ninja -S . -B build && cmake --build build && ctest --test-dir build -j 8
 ```
 
-The gateway has its own tests: `gateway/check.sh`, after the build above. The firmware is built on GitHub at every push, see `.github/workflows/check.yml`.
+The gateway has its own tests: `gateway/check.sh`, after the build above. GitHub builds the firmware at every push and runs it in the emulator, see `.github/workflows/check.yml`.
 
 ## Make the practice trips
 

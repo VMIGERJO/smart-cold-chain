@@ -349,7 +349,7 @@ export class Station {
 
   setModelDamaged(modelDamaged: boolean): void {
     this.#device?.loadModel(modelDamaged);
-    this.#state = { ...this.#state, modelDamaged };
+    this.#state = { ...this.#state, modelDamaged, signals: this.#device?.signals };
   }
   setLidOpen(lidOpen: boolean): void {
     this.#state = { ...this.#state, lidOpen };

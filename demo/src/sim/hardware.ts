@@ -7,6 +7,7 @@ import {
   FORECAST_MINUTES,
   type Profile,
   type Reading,
+  SCREEN,
   type SendStatus,
   type SensorStatus,
   type Signals,
@@ -76,6 +77,7 @@ interface DeviceExports {
   sound: () => number;
   light: () => number;
   display: () => number;
+  draw_screen: () => number;
   acknowledge: () => void;
   load_calibration: () => number;
   measure_point: (index: number, reference: number) => number;
@@ -367,12 +369,14 @@ export class Device {
   }
 
   get signals(): Signals {
-    const memory = new Uint8Array(this.#exports.memory.buffer);
+    const screen = this.#exports.draw_screen();
     const start = this.#exports.display();
+    const memory = new Uint8Array(this.#exports.memory.buffer);
     return {
       sound: this.#exports.sound() !== 0,
       light: this.#exports.light() !== 0,
       text: new TextDecoder().decode(memory.slice(start, memory.indexOf(0, start))),
+      screen: memory.slice(screen, screen + (SCREEN.width / 8) * SCREEN.height),
     };
   }
 
