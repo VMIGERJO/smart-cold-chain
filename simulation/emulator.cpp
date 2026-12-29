@@ -15,7 +15,8 @@
 
 namespace {
 
-constexpr int kPatienceMs = 60'000;
+// A program that hangs keeps the emulator busy for half a minute of the chip, which takes longer.
+constexpr int kPatienceMs = 300'000;
 
 int Check(int result, const char* what) {
     if (result < 0) {

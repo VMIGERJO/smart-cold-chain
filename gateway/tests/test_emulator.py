@@ -43,8 +43,9 @@ def run(name: str, *options: str) -> Run:
     shutil.copy(ROOT / "firmware/emulator/build/flash.bin", flash)
     chip = [
         *(str(QEMU), "-M", "esp32s3", "-display", "none", "-monitor", "none", "-nic", "none"),
-        # Each instruction takes 8 ns, and a chip that waits skips to the end of the wait.
-        *("-icount", "shift=3,sleep=off"),
+        # Each instruction takes 16 ns, a bit slower than the 80 MHz of the board. A chip that waits
+        # skips to the end of the wait.
+        *("-icount", "shift=4,sleep=off"),
         *("-drive", f"file={flash},if=mtd,format=raw"),
         *("-chardev", f"file,id=log,path={folder}/chip.log,append=on", "-serial", "chardev:log"),
     ]
@@ -150,7 +151,7 @@ def test_cc05_every_start_was_expected(journey: Run) -> None:
 def test_cc08_a_hanging_model_costs_one_restart() -> None:
     done = run(
         "hanging-model",
-        *("--minutes", "40", "--do", f"1:say time {START + 60};press 2500"),
+        *("--minutes", "40", "--profile", "2", "--do", START_BY_BUTTON),
         *("--lid-open", "2-40", "--hang", "30", "--do", "39:say status"),
     )
     [first, second] = done.values("boot")

@@ -109,11 +109,17 @@ jobs:
           key: ccache-${{ env.IDF_VERSION }}-${{ github.run_id }}
       - run: pipx install uv==0.9.7
       - name: Run whole trips in the emulator
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           export COLD_CHAIN_QEMU="$(cat "$RUNNER_TEMP/qemu")"
           export COLD_CHAIN_PICTURES="$PWD/build/emulator"
-          cd gateway && uv run pytest -v --durations=0 tests/test_emulator.py
+          cd gateway && uv sync --quiet
+          # Two at the same time, one for each processor.
+          uv run pytest -v --durations=0 -k "hanging or any_moment" tests/test_emulator.py >others.log 2>&1 &
+          uv run pytest -v --durations=0 -k "not hanging and not any_moment" tests/test_emulator.py || failed=1
+          wait $! || failed=1
+          cat others.log
+          test -z "$failed"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
