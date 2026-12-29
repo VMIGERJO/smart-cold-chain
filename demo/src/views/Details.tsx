@@ -8,6 +8,7 @@ import { CoolBox } from "./CoolBox.tsx";
 import { Faults } from "./Faults.tsx";
 import { Folded } from "./Folded.tsx";
 import { Forecast, ForecastModel } from "./Forecast.tsx";
+import { Hardware } from "./Hardware.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";
 import { Intruder } from "./Intruder.tsx";
 import { LastReadings } from "./LastReadings.tsx";
@@ -41,6 +42,7 @@ export function Details({
     case "logger":
       return (
         <>
+          <Hardware />
           <Memory state={state} />
           <Battery control={control} />
           <HundredCuts modules={modules} />

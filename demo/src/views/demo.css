@@ -15,7 +15,8 @@
 .forecast-panel,
 .report,
 .trip-view,
-.practice {
+.practice,
+.hardware {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -491,15 +492,16 @@
   height: auto;
   max-height: clamp(14rem, 41vh, 24rem);
 }
-.strip text {
+.drawing text {
   pointer-events: none;
 }
-.strip text:not(.small, .reading) {
+.strip text:not(.small, .reading),
+.hardware-drawing text:not(.small, .reading) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.strip .hit {
+.drawing .hit {
   fill: transparent;
   stroke: transparent;
   stroke-width: 2;
@@ -507,14 +509,14 @@
   cursor: pointer;
   outline: none;
 }
-.strip .hit:hover {
+.drawing .hit:hover {
   fill: color-mix(in srgb, var(--data) 10%, transparent);
 }
-.strip .hit[aria-pressed="true"] {
+.drawing .hit[aria-pressed="true"] {
   fill: color-mix(in srgb, var(--data) 14%, transparent);
   stroke: var(--data);
 }
-.strip .hit:focus-visible {
+.drawing .hit:focus-visible {
   stroke: var(--second);
   stroke-width: 3;
 }
@@ -734,4 +736,70 @@
 }
 .ahead .outside {
   color: var(--danger);
+}
+
+/* The real parts and their wires. */
+.hardware-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 1rem 2rem;
+}
+.hardware-drawing svg {
+  width: 100%;
+  max-width: 30rem;
+  height: auto;
+  margin-inline: auto;
+}
+.hardware-drawing .reading {
+  font-size: 16px;
+}
+.hardware-drawing .magnet {
+  fill: var(--second);
+}
+.hardware-drawing .glow {
+  stroke: var(--second);
+}
+.hardware-drawing .dots {
+  stroke-width: 4;
+  stroke-dasharray: 0 10;
+}
+.hardware-drawing .line.is-on {
+  stroke: var(--data);
+  stroke-width: 5;
+}
+.hardware-drawing .solid.is-on {
+  fill: var(--data);
+}
+.hardware-text {
+  display: grid;
+  gap: 0.75rem;
+}
+.wires {
+  display: grid;
+  gap: 0.5rem;
+}
+.wires div {
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--data);
+}
+.wires dt {
+  font-weight: 700;
+}
+.wire-table {
+  width: 100%;
+  font-size: 0.85rem;
+}
+.wire-table :is(th, td) {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+/* Beside the drawing, the text stays in view while the drawing scrolls. */
+@media (min-width: 48.01rem) {
+  .hardware-text {
+    position: sticky;
+    bottom: 1rem;
+    align-self: end;
+  }
 }

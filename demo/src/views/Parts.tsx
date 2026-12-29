@@ -54,7 +54,7 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   },
   {
     name: "Real hardware",
-    text: "Nothing has run on a real board yet",
+    text: "Nothing has run on a real board yet. The logger page has a drawing of the parts",
     kind: "planned",
   },
 ];

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 640">
+<!-- The real parts and their wires. data-wire names the part that a wire belongs to; the pins are in src/views/wiring.ts. -->
+<g data-name="computer">
+<rect class="shape" x="22" y="40" width="72" height="48" rx="4"/>
+<path class="shape" d="M16 92h84l8 10H8z"/>
+<text class="small" x="58" y="122" text-anchor="middle">Computer</text>
+</g>
+<path class="line" data-wire="gateway" d="M104 97h20q8 0 8-8v-7q0-8 8-8h10"/>
+<g data-name="gateway">
+<path class="line" d="M206 58V28"/>
+<circle class="solid" cx="206" cy="25" r="5"/>
+<rect class="shape" x="150" y="58" width="72" height="36" rx="4"/>
+<path class="line thin" d="M160 70h20M160 82h20"/>
+<rect class="soft" x="192" y="66" width="20" height="20" rx="2"/>
+<text x="186" y="122" text-anchor="middle">Gateway</text>
+</g>
+<path class="line wave" d="M228 14a20 20 0 0 1 0 28M240 6a34 34 0 0 1 0 44M290 14a20 20 0 0 0 0 28M278 6a34 34 0 0 0 0 44"/>
+<rect class="soft" x="14" y="150" width="372" height="244" rx="12"/>
+<text class="small" x="28" y="172">Logger, in its own case</text>
+<g data-name="antenna">
+<path class="line" data-wire="antenna" d="M312 150v20q0 8-8 8h-92q-8 0-8 8v24"/>
+<rect class="solid" x="305" y="22" width="14" height="114" rx="7"/>
+<rect class="shape" x="303" y="134" width="18" height="16"/>
+<text x="326" y="90">Antenna</text>
+</g>
+<g data-name="wires">
+<path class="line" data-wire="display" d="M118 216h32"/>
+<path class="line" data-wire="button" d="M308 214h-22q-8 0-8 8v12q0 8-8 8h-20"/>
+<path class="line" data-wire="buzzer" d="M310 306h-60"/>
+<path class="line" data-wire="batteries" d="M118 306h32"/>
+<path class="line" data-wire="probes" d="M181 326v46M181 372h-9v38q0 8-8 8H38q-8 0-8 8v40M181 372h9v50q0 10-10 10H66q-8 0-8 8v72q0 8 8 8h90q8 0 8 8v10"/>
+<circle class="solid" data-joint="probes" cx="181" cy="372" r="4"/>
+<path class="line" data-wire="lid" d="M226 326v90q0 8 8 8h52q8 0 8 8v62q0 8-8 8h-2"/>
+</g>
+<g data-name="board">
+<rect class="shape" x="150" y="210" width="100" height="116" rx="6"/>
+<path class="line thin dots" d="M157 222v94M243 222v94"/>
+<text x="200" y="264" text-anchor="middle">Board</text>
+<text class="small" x="200" y="284" text-anchor="middle">with radio</text>
+</g>
+<g data-name="display">
+<rect class="shape" x="30" y="186" width="88" height="62" rx="4"/>
+<rect class="screen" x="38" y="194" width="72" height="40" rx="2"/>
+<text class="reading" x="74" y="220" text-anchor="middle">4.8 °C</text>
+<text x="74" y="268" text-anchor="middle">Display</text>
+</g>
+<g data-name="button">
+<circle class="shape" cx="330" cy="214" r="22"/>
+<circle class="line glow" cx="330" cy="214" r="15"/>
+<text x="330" y="256" text-anchor="middle">Button</text>
+<text class="small" x="330" y="273" text-anchor="middle">with light</text>
+</g>
+<g data-name="buzzer">
+<circle class="shape" cx="330" cy="306" r="20"/>
+<circle class="solid" cx="330" cy="306" r="4"/>
+<text x="330" y="345" text-anchor="middle">Buzzer</text>
+</g>
+<g data-name="batteries">
+<rect class="shape" x="30" y="284" width="88" height="58" rx="4"/>
+<path class="line thin" d="M38 303h72M38 323h72M102 288v11M102 307v12M102 327v11"/>
+<text x="74" y="362" text-anchor="middle">Batteries</text>
+</g>
+<path class="solid" d="M165 388h14v14h-14zM183 388h14v14h-14zM219 388h14v14h-14z"/>
+<g data-name="air-probe">
+<rect class="probe" x="24" y="464" width="12" height="28" rx="3"/>
+<text x="30" y="512" text-anchor="middle">Air</text>
+<text x="30" y="529" text-anchor="middle">probe</text>
+</g>
+<g data-name="cool-box">
+<rect class="soft" x="76" y="478" width="192" height="130" rx="6"/>
+<rect class="shape" x="88" y="488" width="168" height="108" rx="3"/>
+<rect class="soft" x="70" y="456" width="204" height="22" rx="4"/>
+<rect class="cold" x="94" y="544" width="18" height="46" rx="3"/>
+<rect class="cold" x="232" y="544" width="18" height="46" rx="3"/>
+<path class="shape" d="M122 556h32v34h-32zM174 556h32v34h-32z"/>
+<path class="line thin" d="M132 556v8h12v-8M184 556v8h12v-8"/>
+<text x="172" y="628" text-anchor="middle">Cool box</text>
+</g>
+<path class="line" data-wire="probes" d="M58 500v12q0 8 8 8h90q8 0 8 8v14"/>
+<g data-name="load-probe">
+<rect class="probe" x="158" y="540" width="12" height="28" rx="3"/>
+<text x="172" y="510" text-anchor="middle">Load probe</text>
+</g>
+<g data-name="lid">
+<rect class="magnet" x="274" y="458" width="12" height="18" rx="2"/>
+<rect class="shape" x="270" y="486" width="14" height="30" rx="3"/>
+<text x="306" y="473">Magnet</text>
+<text x="306" y="507">Switch</text>
+</g>
+<path class="hit" data-open="box" d="M66 452H278V480H266V636H70z"/>
+<path class="hit" data-open="probes" d="M4 458H58V536H4zM116 495H228V572H116z"/>
+<path class="hit" data-open="lid" d="M266 446H380V524H266z"/>
+<path class="hit" data-open="display" d="M24 180H124V276H24z"/>
+<path class="hit" data-open="button" d="M284 186H378V280H284z"/>
+<path class="hit" data-open="buzzer" d="M284 284H378V354H284z"/>
+<path class="hit" data-open="batteries" d="M24 278H124V372H24z"/>
+<path class="hit" data-open="board" d="M146 206H254V330H146z"/>
+<path class="hit" data-open="antenna" d="M298 14H406V148H298z"/>
+<path class="hit" data-open="gateway" d="M142 14H226V130H142z"/>
+</svg>

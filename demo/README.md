@@ -13,6 +13,7 @@ The page at coldchain.jordivanmigerode.be. It runs the C++ code of this reposito
 - The last five sectors of the simulated flash hold the radio key, the trips and the calibrations, apart from the records.
 - `src/report` runs the gateway's Python files with [Pyodide](https://pyodide.org/en/stable/), in a worker beside the page. The site serves Pyodide itself, about 6 MB compressed, and a browser downloads it only when someone asks for a report.
 - `src/diagram` has the drawing of the portfolio page on jordivanmigerode.be. The page fills in the `data-live` texts, keeps the drawing in view and uses it as the menu.
+- `src/views/wiring.ts` lists the real parts and their pins, for the drawing in the details of the logger. A test compares the pins with the firmware.
 - `dashboard` is the screen of the gateway program. It shares its trip view with the demo and is not published.
 - `src/sim/check.ts` keeps its own list of confirmed readings, and compares it with what the device reads back after each cut, and with what the gateway received.
 - `src/views` is the page, in Preact. The general look comes from the [ui-kit](https://github.com/VMIGERJO/ui-kit) package.
