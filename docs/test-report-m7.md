@@ -44,10 +44,9 @@ RadioLib's own calculation of the airtime agrees with ours for every message len
 
 To check that the tests can fail, 30 faults were put in the new code one at a time. The tests noticed 25. New tests catch four of the others: a trip that didn't note that the clock was unset, calibration points used twice, a wire that breaks during a reset, and a pulse that another task could stretch. The fifth fault removed a line that turned out to do nothing, so it is gone.
 
-## Found on the way
+## Two problems in the emulator
 
-- **The watchdog could have restarted a healthy logger.** After hours without a gateway, sending can take a large part of a minute, longer than its 30 seconds. It is now reset at each message.
-- **The emulator had two problems of its own.** It kept its second processor core busy, so waiting took hours, and its watchdog never went off on this chip. [The firmware design](firmware.md) says how the emulator program gets around both.
+It kept its second processor core busy, so waiting took hours instead of being skipped. And its watchdog never went off on this chip, because it waits for a bit that the ESP32-S3 doesn't have. [The firmware design](firmware.md) says how the emulator program gets around both.
 
 ## Size
 
