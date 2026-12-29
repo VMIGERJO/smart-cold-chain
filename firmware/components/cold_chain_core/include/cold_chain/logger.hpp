@@ -71,6 +71,9 @@ public:
     // The signals of the alarm. Without one, the text can show a warning, in silence.
     Signals Output() const;
 
+    // The time in the last record of this trip when the device started, or 0.
+    std::uint32_t LastStoredSeconds() const { return last_stored_seconds_; }
+
     const StoredCalibration& LoadProbeCalibration() const { return calibration_; }
 
 private:
@@ -83,6 +86,7 @@ private:
     History history_;
     ForecastWarner warner_{Limits{}, {}};
     Forecast forecast_{};
+    std::uint32_t last_stored_seconds_ = 0;
     bool has_forecast_ = false;
     bool on_trip_ = false;
     bool log_ready_ = false;

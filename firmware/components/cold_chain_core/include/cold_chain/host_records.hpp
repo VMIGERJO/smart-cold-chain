@@ -36,6 +36,8 @@ public:
 //   computer: at <hash of the trip> <next record needed> <hash of the last record>
 //   board:    record <64 bytes of the record> <hash before it>
 //   computer: saved <hash of the record>
+//   board:    time
+//   computer: time <seconds since 1970>
 //
 // The computer answers "no" to a line that it refuses.
 // Bytes and hashes are in hexadecimal. Each answer repeats a hash, so an old answer that comes too
@@ -47,6 +49,7 @@ public:
 
     bool Open(const Trip& trip, const Digest& hash, ReceivedUpTo& position) override;
     bool Save(const RecordBytes& bytes, const Digest& previous) override;
+    std::uint32_t UnixSeconds() override;
 
 private:
     // Sends the line, and waits for an answer that starts with `expected`.

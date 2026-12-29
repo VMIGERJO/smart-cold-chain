@@ -35,25 +35,44 @@ target_compile_options(litert PRIVATE -O2 -w)
 target_include_directories(litert SYSTEM PUBLIC
   ${litert_SOURCE_DIR} ${litert_SOURCE_DIR}/third_party/flatbuffers/include)
 
+# RadioLib drives the radio chip. The board gets the same version from Espressif's registry.
+FetchContent_Declare(radiolib
+  URL https://github.com/jgromes/RadioLib/archive/refs/tags/8.0.0.tar.gz
+  URL_HASH SHA256=82e3c968da9e53d45d299935ff2deb519014184863d1213f7f9274d7772d60df
+  SOURCE_SUBDIR not-used)  # its own CMakeLists.txt asks for C++20
+FetchContent_MakeAvailable(radiolib)
+file(GLOB_RECURSE RADIOLIB_SOURCES ${radiolib_SOURCE_DIR}/src/*.cpp)
+list(FILTER RADIOLIB_SOURCES EXCLUDE REGEX "/src/hal/")
+add_library(radiolib STATIC ${RADIOLIB_SOURCES})
+target_compile_options(radiolib PRIVATE -w)
+target_include_directories(radiolib SYSTEM PUBLIC ${radiolib_SOURCE_DIR}/src)
+
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
 
 set(CORE firmware/components/cold_chain_core)
 add_library(cold_chain_core
   ${CORE}/src/alarm.cpp
+  ${CORE}/src/attention.cpp
   ${CORE}/src/calibration.cpp
   ${CORE}/src/calibration_store.cpp
+  ${CORE}/src/console.cpp
+  ${CORE}/src/device.cpp
   ${CORE}/src/ds18b20.cpp
   ${CORE}/src/duty_cycle.cpp
   ${CORE}/src/forecast.cpp
+  ${CORE}/src/guarded_predictor.cpp
   ${CORE}/src/history.cpp
   ${CORE}/src/host_records.cpp
   ${CORE}/src/logger.cpp
   ${CORE}/src/lora.cpp
+  ${CORE}/src/picture.cpp
+  ${CORE}/src/pin_one_wire.cpp
   ${CORE}/src/radio_message.cpp
   ${CORE}/src/record.cpp
   ${CORE}/src/record_log.cpp
   ${CORE}/src/record_receiver.cpp
   ${CORE}/src/record_sender.cpp
+  ${CORE}/src/sharp_display.cpp
   ${CORE}/src/trip.cpp
   ${CORE}/src/trip_keeper.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
@@ -62,6 +81,10 @@ add_library(cold_chain_model STATIC ${MODEL}/src/model_data.cpp ${MODEL}/src/mod
 target_compile_options(cold_chain_model PRIVATE -O2)
 target_include_directories(cold_chain_model PUBLIC ${MODEL}/include)
 target_link_libraries(cold_chain_model PUBLIC cold_chain_core litert)
+
+add_library(cold_chain_radio STATIC firmware/components/cold_chain_radio/src/lora_radio.cpp)
+target_include_directories(cold_chain_radio PUBLIC firmware/components/cold_chain_radio/include)
+target_link_libraries(cold_chain_radio PUBLIC cold_chain_core radiolib)
 
 # The simulated cool box, and trips with it to practise a prediction on.
 add_library(cold_chain_practice STATIC
@@ -84,17 +107,23 @@ target_link_libraries(cold_chain_forecast PRIVATE cold_chain_practice cold_chain
 
 add_executable(cold_chain_tests
   tests/alarm_test.cpp
+  tests/attention_test.cpp
   tests/calibration_store_test.cpp
   tests/calibration_test.cpp
+  tests/console_test.cpp
   tests/cool_box_test.cpp
+  tests/device_test.cpp
   tests/ds18b20_test.cpp
   tests/duty_cycle_test.cpp
   tests/forecast_score_test.cpp
   tests/forecast_test.cpp
+  tests/guarded_predictor_test.cpp
   tests/host_records_test.cpp
   tests/logger_test.cpp
+  tests/lora_radio_test.cpp
   tests/lora_test.cpp
   tests/model_predictor_test.cpp
+  tests/pin_one_wire_test.cpp
   tests/power_cut_test.cpp
   tests/practice_trip_test.cpp
   tests/radio_link_test.cpp
@@ -102,12 +131,16 @@ add_executable(cold_chain_tests
   tests/record_log_test.cpp
   tests/record_test.cpp
   tests/sha256_host.cpp
+  tests/sharp_display_test.cpp
   tests/simulated_flash.cpp
   tests/simulated_flash_test.cpp
+  tests/simulated_lcd.cpp
   tests/simulated_radio.cpp
+  tests/simulated_sx1262.cpp
+  tests/simulated_wire.cpp
   tests/trip_keeper_test.cpp
   tests/trip_test.cpp)
-target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice cold_chain_model GTest::gtest_main)
+target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice cold_chain_model cold_chain_radio GTest::gtest_main)
 
 # A whole trip on simulated parts. The Python gateway starts it, and talks to it as to the board.
 add_executable(cold_chain_trip

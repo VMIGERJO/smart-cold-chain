@@ -35,17 +35,26 @@ bool GetHexDigit(char c, std::uint8_t& out) {
     return found != end;
 }
 
-// Reads "<number> <hash>" from `start` to the end of the line.
-bool GetPosition(const Line& line, std::size_t start, ReceivedUpTo& out) {
+// Reads digits from `at`, and moves it past them. Returns false without any, or if the number is too
+// large.
+bool GetDecimal(const Line& line, std::size_t& at, std::uint32_t& out) {
+    const std::size_t start = at;
     std::uint64_t number = 0;
-    std::size_t at = start;
     for (; at < line.size && line.text[at] >= '0' && line.text[at] <= '9'; ++at) {
         number = number * 10 + static_cast<std::uint64_t>(line.text[at] - '0');
         if (number > UINT32_MAX) {
             return false;
         }
     }
-    if (at == start || at >= line.size || line.text[at] != ' ' ||
+    out = static_cast<std::uint32_t>(number);
+    return at != start;
+}
+
+// Reads "<number> <hash>" from `start` to the end of the line.
+bool GetPosition(const Line& line, std::size_t start, ReceivedUpTo& out) {
+    std::uint32_t number = 0;
+    std::size_t at = start;
+    if (!GetDecimal(line, at, number) || at >= line.size || line.text[at] != ' ' ||
         line.size != at + 1 + 2 * out.last_hash.size()) {
         return false;
     }
@@ -59,7 +68,7 @@ bool GetPosition(const Line& line, std::size_t start, ReceivedUpTo& out) {
         byte = static_cast<std::uint8_t>(high << 4U | low);
         at += 2;
     }
-    out.next_sequence = static_cast<std::uint32_t>(number);
+    out.next_sequence = number;
     return true;
 }
 
@@ -113,6 +122,19 @@ bool HostRecords::Save(const RecordBytes& bytes, const Digest& previous) {
     AddHex(expected, StoredHash(bytes));
     Line answer;
     return Ask(line, expected, answer) && answer.size == expected.size;
+}
+
+std::uint32_t HostRecords::UnixSeconds() {
+    Line line;
+    Add(line, "time");
+    Line expected;
+    Add(expected, "time ");
+    Line answer;
+    std::uint32_t seconds = 0;
+    std::size_t at = expected.size;
+    const bool ok = Ask(line, expected, answer) && GetDecimal(answer, at, seconds) &&
+                    at == answer.size;
+    return ok ? seconds : 0;
 }
 
 }  // namespace cold_chain

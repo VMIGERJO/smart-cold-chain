@@ -18,6 +18,10 @@ inline constexpr std::uint32_t kConversionMs = 750;
 // The checksum that 1-Wire devices use (x^8 + x^5 + x^4 + 1).
 std::uint8_t OneWireCrc(const std::uint8_t* data, std::size_t size);
 
+// Reads the number of a probe that is alone on the wire. Returns false if there is none, or if two
+// answer at once.
+bool ReadProbeId(OneWireBus& bus, ProbeId& out);
+
 // One DS18B20 temperature probe. It needs its own power wire: a probe that takes its power from
 // the data wire cannot report that it is measuring.
 class Ds18b20 {

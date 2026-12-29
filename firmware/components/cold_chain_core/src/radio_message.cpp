@@ -11,7 +11,7 @@ namespace {
 constexpr std::uint8_t kQuestion = 0x21;
 constexpr std::uint8_t kRecords = 0x22;
 constexpr std::uint8_t kRecordsAfterGap = 0x23;
-constexpr std::uint8_t kConfirmation = 0x24;
+constexpr std::uint8_t kConfirmation = 0x25;  // 0x24 was one without the time
 
 // Every message starts with its kind, and all but the question continue with the device.
 constexpr std::size_t kDeviceOffset = 1;
@@ -24,7 +24,8 @@ constexpr std::size_t kQuestionSize = kTripTagOffset + 8;
 
 constexpr std::size_t kExpectedOffset = 9;
 constexpr std::size_t kTagOffset = 13;
-constexpr std::size_t kConfirmationSize = 21;
+constexpr std::size_t kTimeOffset = 21;
+constexpr std::size_t kConfirmationSize = 25;
 
 constexpr std::size_t kRecordsOffset = 21;
 // Only after a gap, between the tag and the records.
@@ -142,6 +143,7 @@ Message Encode(const Confirmation& confirmation) {
     Message message = Start(kConfirmation, confirmation.device_id, kConfirmationSize);
     PutNumber(message.bytes, kExpectedOffset, confirmation.expected);
     PutBytes(message, kTagOffset, confirmation.last_tag);
+    PutNumber(message.bytes, kTimeOffset, confirmation.unix_seconds);
     return message;
 }
 
@@ -152,6 +154,7 @@ bool Decode(const Message& message, Confirmation& out) {
     out.device_id = GetNumber<std::uint64_t>(message.bytes, kDeviceOffset);
     out.expected = GetNumber<std::uint32_t>(message.bytes, kExpectedOffset);
     GetBytes(message, kTagOffset, out.last_tag);
+    out.unix_seconds = GetNumber<std::uint32_t>(message.bytes, kTimeOffset);
     return true;
 }
 

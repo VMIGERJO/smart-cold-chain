@@ -4,11 +4,14 @@ namespace cold_chain {
 
 bool RecordReceiver::Listen(std::uint32_t timeout_ms) {
     Message message;
-    if (!radio_.Receive(message, timeout_ms) || !Handle(message)) {
+    Confirmation confirmation;
+    if (!radio_.Receive(message, timeout_ms) || !Handle(message, confirmation)) {
         return false;
     }
-    const Message answer =
-        Encode(Confirmation{device_id_, position_.next_sequence, TagOf(position_.last_hash)});
+    confirmation.device_id = device_id_;
+    confirmation.expected = position_.next_sequence;
+    confirmation.last_tag = TagOf(position_.last_hash);
+    const Message answer = Encode(confirmation);
     // Without airtime the device gets no answer. It then asks again later.
     if (duty_cycle_.Take(AirtimeMicros(lora_, answer.size), clock_.NowMicros())) {
         radio_.Send(answer);
@@ -16,10 +19,15 @@ bool RecordReceiver::Listen(std::uint32_t timeout_ms) {
     return true;
 }
 
-bool RecordReceiver::Handle(const Message& message) {
+bool RecordReceiver::Handle(const Message& message, Confirmation& answer) {
     Question question;
     if (Decode(message, question)) {
-        return question.trip.device_id == device_id_ && OpenTrip(question);
+        if (question.trip.device_id != device_id_ || !OpenTrip(question)) {
+            return false;
+        }
+        // Only here, because a device asks a question after every start.
+        answer.unix_seconds = records_.UnixSeconds();
+        return true;
     }
     RecordsMessage records;
     if (!open_ || !Decode(message, records) || records.device_id != device_id_) {

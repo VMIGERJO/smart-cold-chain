@@ -53,6 +53,9 @@ public:
         return records.empty() ? ReceivedUpTo{} : ReceivedUpTo{records.back().sequence + 1, last_hash};
     }
 
+    std::uint32_t UnixSeconds() override { return seconds; }
+
+    std::uint32_t seconds = 0;
     std::vector<Record> records;  // of the open trip
     Digest last_hash{};
     Digest trip_hash{};
@@ -407,7 +410,7 @@ TEST(RadioLink, IgnoresOtherDevices) {
         Message ignored;
         link.gateway_radio.Receive(ignored, 0);
         link.gateway_radio.Send(
-            Encode(Confirmation{kDeviceId + 1, 3, TagOf(link.saved.last_hash)}));
+            Encode(Confirmation{kDeviceId + 1, 3, TagOf(link.saved.last_hash), 0}));
     });
     EXPECT_EQ(link.Minute(), SendStatus::kNoAnswer);
     EXPECT_EQ(link.sender->ConfirmedUpTo(), 2U);
@@ -439,6 +442,16 @@ TEST(RadioLink, CC05_GatewayAnswersOldRecordsWithItsPosition) {
     ASSERT_TRUE(link.device_radio.Receive(message, 0));
     ASSERT_TRUE(Decode(message, confirmation));
     EXPECT_EQ(confirmation.expected, 5U);
+}
+
+TEST(RadioLink, CC06_AQuestionAlsoTellsTheTime) {
+    Link link;
+    link.saved.seconds = 1'900'000'000;
+    link.Minutes(1);
+    EXPECT_EQ(link.sender->TakeTime(), 1'900'000'000U);
+    EXPECT_EQ(link.sender->TakeTime(), 0U) << "told once";
+    link.Minutes(3);
+    EXPECT_EQ(link.sender->TakeTime(), 0U) << "nothing was asked";
 }
 
 // The gateway has a duty cycle of its own. Here it gets a question every second.

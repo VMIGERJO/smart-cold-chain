@@ -33,6 +33,9 @@ public:
     // arrived. `bytes` is the same as in the device's memory. `previous` is the hash that it is
     // linked to; if that is not the last saved one, records are missing before it.
     virtual bool Save(const RecordBytes& bytes, const Digest& previous) = 0;
+
+    // The time in seconds since 1970, or 0 if it is not known here.
+    virtual std::uint32_t UnixSeconds() { return 0; }
 };
 
 // The gateway's side of the radio link, for one device (CC-05).
@@ -58,7 +61,7 @@ public:
 
 private:
     // Returns false if the message should get no answer.
-    bool Handle(const Message& message);
+    bool Handle(const Message& message, Confirmation& answer);
     bool OpenTrip(const Question& question);
     bool SaveAll(const RecordsMessage& message);
 

@@ -61,6 +61,9 @@ SendStatus RecordSender::Exchange(const Message& message) {
         confirmation.device_id != trip_.device_id) {
         return SendStatus::kNoAnswer;
     }
+    if (confirmation.unix_seconds != 0) {
+        told_time_ = confirmation.unix_seconds;
+    }
     return Follow(confirmation);
 }
 

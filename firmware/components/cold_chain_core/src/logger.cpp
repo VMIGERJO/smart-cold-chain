@@ -10,9 +10,11 @@ public:
     void OnRecord(const Record& record) override {
         const Reading& reading = record.reading;
         alarm = reading.alarm;
+        unix_seconds = reading.unix_seconds;
         history_.Add(reading.unix_seconds, reading.load, reading.air);
     }
     Alarm alarm = Alarm::kNone;
+    std::uint32_t unix_seconds = 0;
 
 private:
     History& history_;
@@ -40,6 +42,7 @@ TripStatus Logger::OpenTrip() {
     }
     alarms_ = AlarmMonitor(parts_.trips.Current().limits);
     alarms_.Resume(last.alarm);
+    last_stored_seconds_ = last.unix_seconds;
     warner_ = ForecastWarner(parts_.trips.Current().limits, {});
     parts_.sender.SetTrip(parts_.trips.Current(), parts_.trips.Hash());
     on_trip_ = true;

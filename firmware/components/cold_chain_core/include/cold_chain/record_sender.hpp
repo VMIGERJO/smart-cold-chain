@@ -45,6 +45,13 @@ public:
     // The gateway has confirmed all records before this one. Zero after a start, until it answers.
     std::uint32_t ConfirmedUpTo() const { return confirmed_.next_sequence; }
 
+    // The time that the gateway told since the last call, or 0.
+    std::uint32_t TakeTime() {
+        const std::uint32_t told = told_time_;
+        told_time_ = 0;
+        return told;
+    }
+
     // Whether the log can be erased without losing a record that nobody else has.
     bool AllConfirmed() const { return confirmed_.next_sequence == log_.NextSequence(); }
 
@@ -64,6 +71,7 @@ private:
     DutyCycle duty_cycle_;
     LogCursor confirmed_;
     bool gateway_known_ = false;
+    std::uint32_t told_time_ = 0;
 };
 
 }  // namespace cold_chain

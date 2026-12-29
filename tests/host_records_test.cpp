@@ -113,4 +113,16 @@ TEST_F(HostRecordsTest, CC05_RefusesAPositionThatIsNotComplete) {
     }
 }
 
+TEST_F(HostRecordsTest, CC06_AsksTheComputerForTheTime) {
+    computer.answers = {"time 1900000000"};
+    EXPECT_EQ(records.UnixSeconds(), 1'900'000'000U);
+    EXPECT_EQ(computer.sent, std::vector<std::string>{"time"});
+    for (const std::string answer : {"time", "time ", "time 12x", "time 4294967296", "no"}) {
+        computer.answers = {answer};
+        EXPECT_EQ(records.UnixSeconds(), 0U) << answer;
+    }
+    computer.answers.clear();
+    EXPECT_EQ(records.UnixSeconds(), 0U);
+}
+
 }  // namespace

@@ -147,9 +147,13 @@ void SimulatedProbes::WriteByte(std::uint8_t byte) {
     }
     switch (phase_) {
         case Phase::kAddress:
+            if (received_.empty() && byte == 0x33) {
+                SendNumbers();
+                return;
+            }
             received_.push_back(byte);
             if (received_[0] != 0x55) {
-                throw std::logic_error("only Match ROM is simulated");
+                throw std::logic_error("only Match ROM and Read ROM are simulated");
             }
             if (received_.size() == 1 + sizeof(ProbeId)) {
                 for (Probe& probe : probes_) {
@@ -196,6 +200,21 @@ void SimulatedProbes::WriteByte(std::uint8_t byte) {
         case Phase::kSendResult:
             throw std::logic_error("write without a reset first");
     }
+}
+
+// Every probe on the wire sends its number at once. A bit reads as 0 if any of them pulls it low.
+void SimulatedProbes::SendNumbers() {
+    result_.assign(sizeof(ProbeId), 0xFF);
+    for (Probe& probe : probes_) {
+        if (probe.plugged) {
+            selected_ = &probe;
+            for (std::size_t i = 0; i < result_.size(); ++i) {
+                result_[i] = static_cast<std::uint8_t>(result_[i] & probe.id[i]);
+            }
+        }
+    }
+    sent_ = 0;
+    phase_ = Phase::kSendResult;
 }
 
 std::uint8_t SimulatedProbes::ReadByte() {

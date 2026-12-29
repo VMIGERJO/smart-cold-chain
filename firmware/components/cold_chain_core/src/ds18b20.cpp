@@ -6,11 +6,14 @@ namespace cold_chain {
 namespace {
 
 // Commands from the DS18B20 datasheet.
+constexpr std::uint8_t kReadId = 0x33;
 constexpr std::uint8_t kMatchId = 0x55;
 constexpr std::uint8_t kStartMeasurement = 0x44;
 constexpr std::uint8_t kWriteSettings = 0x4E;
 constexpr std::uint8_t kReadResult = 0xBE;
 
+// The first byte of the number of every DS18B20.
+constexpr std::uint8_t kFamily = 0x28;
 constexpr std::uint8_t kUnusedAlarmByte = 0x00;
 constexpr std::uint8_t kTwelveBits = 0x7F;
 constexpr std::uint8_t kBusy = 0x00;
@@ -45,6 +48,23 @@ std::uint8_t OneWireCrc(const std::uint8_t* data, std::size_t size) {
         }
     }
     return crc;
+}
+
+bool ReadProbeId(OneWireBus& bus, ProbeId& out) {
+    if (!bus.Reset()) {
+        return false;
+    }
+    bus.WriteByte(kReadId);
+    ProbeId id{};
+    for (std::uint8_t& byte : id) {
+        byte = bus.ReadByte();
+    }
+    // Two probes at once give a mix of their numbers, and that does not fit its checksum.
+    if (id[0] != kFamily || OneWireCrc(id.data(), id.size() - 1) != id.back()) {
+        return false;
+    }
+    out = id;
+    return true;
 }
 
 bool Ds18b20::Select() {

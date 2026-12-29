@@ -71,10 +71,11 @@ TEST(RadioMessage, QuestionAndConfirmationArriveAsTheyWere) {
     EXPECT_EQ(question.trip_tag, (HashTag{1, 2, 3}));
 
     Confirmation confirmation;
-    ASSERT_TRUE(Decode(Encode(Confirmation{kDeviceId, 99, {9, 8, 7}}), confirmation));
+    ASSERT_TRUE(Decode(Encode(Confirmation{kDeviceId, 99, {9, 8, 7}, 1'900'000'001}), confirmation));
     EXPECT_EQ(confirmation.device_id, kDeviceId);
     EXPECT_EQ(confirmation.expected, 99U);
     EXPECT_EQ(confirmation.last_tag, (HashTag{9, 8, 7}));
+    EXPECT_EQ(confirmation.unix_seconds, 1'900'000'001U);
 }
 
 TEST(RadioMessage, RefusesEveryOtherLengthAndKind) {

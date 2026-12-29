@@ -49,6 +49,9 @@ public:
     void CorruptNextResults(int count) { results_to_corrupt_ = count; }
 
     std::uint32_t WaitedMs() const { return now_ms_; }
+    bool IsShorted() const { return shorted_; }
+    // Whether the last command makes a probe send, so that the board has to read now.
+    bool IsSending() const { return phase_ == Phase::kStatus || phase_ == Phase::kSendResult; }
 
     bool Reset() override;
     void WriteByte(std::uint8_t byte) override;
@@ -80,6 +83,7 @@ private:
     void Finish(Probe& probe) const;
     void StartMeasuring(Probe& probe);
     void PrepareResult();
+    void SendNumbers();
 
     std::vector<Probe> probes_;
     std::mt19937 random_;

@@ -7,6 +7,7 @@ that is wrong only gets a "no".
 import logging
 import re
 import sqlite3
+import time
 from collections.abc import Callable, Iterable
 
 from cold_chain_gateway.records import BadDataError, hash_trip, stored_hash
@@ -19,8 +20,9 @@ _RECORD = re.compile(r"record ([0-9a-f]{128}) ([0-9a-f]{64})")
 
 
 class Link:
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, now: Callable[[], float] = time.time) -> None:
         self._store = store
+        self._now = now
         self._trip: bytes | None = None
 
     def answer(self, line: str) -> str:
@@ -33,6 +35,8 @@ class Link:
             data, previous = bytes.fromhex(record[1]), bytes.fromhex(record[2])
             self._store.save(self._trip, data, previous)
             return f"saved {stored_hash(data).hex()}"
+        if line == "time":
+            return f"time {int(self._now())}"
         raise BadDataError("unknown line")
 
 

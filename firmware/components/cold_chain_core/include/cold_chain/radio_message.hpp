@@ -44,6 +44,9 @@ struct Confirmation {
     std::uint64_t device_id = 0;
     std::uint32_t expected = 0;
     HashTag last_tag{};
+    // What time it is, so that a device that lost its clock can set it. 0 if the gateway doesn't
+    // know, or was not asked a question.
+    std::uint32_t unix_seconds = 0;
 };
 
 Message Encode(const Question& question);

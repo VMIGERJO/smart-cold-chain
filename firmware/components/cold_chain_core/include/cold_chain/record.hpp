@@ -48,7 +48,9 @@ enum class Alarm : std::uint8_t {
 // What the device measured at one moment, and whether it gave an alarm (CC-06).
 struct Reading {
     std::uint32_t unix_seconds = 0;
-    bool clock_was_set = false;  // false: unix_seconds counts from power-on instead
+    // False: nobody told the device the time since it got power. unix_seconds then counts from
+    // that moment, or on from the last stored record if there is one.
+    bool clock_was_set = false;
     std::uint64_t device_id = 0;
     SensorReading load;
     SensorReading air;

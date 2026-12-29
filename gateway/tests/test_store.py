@@ -68,6 +68,10 @@ def test_cc05_never_confirms_a_wrong_record(path: Path) -> None:
     ]
 
 
+def test_cc06_tells_the_time(path: Path) -> None:
+    assert Link(Store(path), now=lambda: 1_900_000_000.9).answer("time") == "time 1900000000"
+
+
 def test_cc05_keeps_two_trips_apart(path: Path) -> None:
     store = Store(path)
     trips = [TripBuilder(trip_bytes(number)) for number in (1, 2)]
