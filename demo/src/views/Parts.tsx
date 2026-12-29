@@ -25,7 +25,7 @@ const parts: { name: string; text: string; kind: Kind }[] = [
   { name: "Memory chip", text: "Follows the rules of real flash memory", kind: "stand-in" },
   {
     name: "Calibration",
-    text: "Corrects the load probe with three reference points",
+    text: "Calibrates the load probe with three reference points",
     kind: "real",
   },
   { name: "Radio link", text: "Sends readings, and catches up after an outage", kind: "real" },

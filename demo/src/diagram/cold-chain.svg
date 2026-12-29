@@ -39,7 +39,7 @@
 <text class="small" data-live="air" x="386" y="67" text-anchor="middle"></text>
 </g>
 <g data-part="calibration">
-<text class="small" x="187" y="57" text-anchor="middle">corrected at three points</text>
+<text class="small" x="187" y="57" text-anchor="middle">calibrated at three points</text>
 </g>
 <g data-part="record-log">
 <path class="line" d="M440 142V94"/>

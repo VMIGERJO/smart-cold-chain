@@ -24,7 +24,7 @@ export function LastReadings({
               <th scope="col">Time</th>
               <th scope="col">Load</th>
               <th scope="col">Outside air</th>
-              <th scope="col">Corrected</th>
+              <th scope="col">Calibrated</th>
             </tr>
           </thead>
           <tbody>

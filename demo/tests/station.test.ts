@@ -5,6 +5,7 @@ import { cutPowerAtRandom } from "../src/sim/hundred-cuts.ts";
 import { Station } from "../src/sim/station.ts";
 import { Alarm, Profile, type Reading, SCREEN, SendStatus, Warning } from "../src/sim/types.ts";
 import { alarmState } from "../src/views/format.ts";
+import { withoutTemperature } from "../src/views/Memory.tsx";
 import { modules, seeded } from "./modules.ts";
 
 const run = (station: Station, minutes: number): void => {
@@ -193,6 +194,30 @@ describe("power cuts", () => {
     expect(last).toMatchObject({ cuts: 100, lost: 0, illegalWrites: 0 });
     expect(last!.confirmed).toBeGreaterThan(500);
     expect(last!.halfWrites).toBeGreaterThan(50);
+  });
+});
+
+describe("the memory drawing", () => {
+  it("CC-06 marks whole records without a temperature, also after a half-written one", () => {
+    const seed = [...Array(20).keys()].find((n) => {
+      const station = new Station(modules, seeded(n));
+      run(station, 3);
+      station.cutPower();
+      station.switchOn();
+      return station.snapshot.slots.includes("torn");
+    })!;
+    const station = new Station(modules, seeded(seed));
+    run(station, 3);
+    station.cutPower();
+    station.switchOn();
+    station.setUnplugged(true);
+    run(station, 2);
+    station.setUnplugged(false);
+    run(station, 1);
+    const { slots, records } = station.snapshot;
+    expect(slots.indexOf("torn")).toBe(3);
+    expect(slots).toHaveLength(7);
+    expect(withoutTemperature(slots, records)).toEqual([4, 5]);
   });
 });
 
