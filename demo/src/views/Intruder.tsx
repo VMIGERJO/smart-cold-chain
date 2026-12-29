@@ -24,9 +24,10 @@ export function Intruder({ control }: { control: StationControl }): ComponentChi
     <section className="panel intruder" aria-labelledby="intruder-title">
       <h2 id="intruder-title">What a stranger can do</h2>
       <p>
-        Anyone nearby can receive the messages of the logger. They are encrypted with
-        AES-256-GCM, and the key is only in the logger and its gateway. This was the last
-        message. Only the underlined part is readable. It holds the number of the message.
+        Anyone nearby can pick up the logger's radio messages, but only its own gateway can read
+        them. This is what a stranger sees of the last one. Only the underlined part is
+        unencrypted: it's the kind of message and its number. The rest is encrypted with
+        AES-256-GCM.
       </p>
       {lastSent ? (
         <p className="bytes">
