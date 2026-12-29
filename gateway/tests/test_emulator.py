@@ -123,13 +123,13 @@ def test_cc06_the_opening_of_the_lid_is_in_the_records(journey: Run) -> None:
     assert abs(opening["to"] - (START + 130 * 60)) < 120
 
 
-def test_cc04_a_low_battery_shows_and_is_in_the_records(journey: Run) -> None:
+def test_cc04_a_low_battery_is_in_the_records(journey: Run) -> None:
     [trip] = trips(journey)
     summary = trip["summary"]
     assert summary["battery_millivolts"] == 4200
     assert abs(summary["battery_low_since"] - (START + 227 * 60)) < 120
-    shown = [minute for minute, value in journey.values("shows") if "LOW BATTERY" in value]
-    assert min(shown) == 227
+    # The alarm is on, and that matters more.
+    assert not any("LOW BATTERY" in value for _, value in journey.values("shows"))
 
 
 def test_cc06_the_time_is_right_after_a_power_cut(journey: Run) -> None:
@@ -198,9 +198,15 @@ def test_cc05_survives_power_cuts_at_any_moment() -> None:
         "power-cuts",
         # Every restart begins without saved airtime, so sending catches up only after the last cut.
         *("--minutes", "100", "--do", f"1:say time {START + 60};press 2500", *cuts),
-        *("--do", "99:say status"),
+        *("--battery-low", "80-90", "--do", "99:say status"),
     )
     assert len(done.values("boot")) == 21
+    # CC-04: the third low reading in a row warns, and new cells end it.
+    battery = [(minute, "LOW BATTERY" in value) for minute, value in done.values("shows")]
+    low = [minute for minute, is_low in battery if is_low]
+    assert min(low) == 82
+    assert max(low) < 90
+    assert (90, False) in battery
     [trip] = trips(done)
     assert trip["summary"]["missing_records"] == 0
     assert 99 - 20 <= trip["summary"]["records"] <= 99
