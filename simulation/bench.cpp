@@ -275,7 +275,7 @@ private:
     // Pulls out the cable a little after the measurement, while the chip stores the record or sends
     // it. When exactly is different every time.
     void CutPower() {
-        const std::uint32_t micros = random_() % 30'000;
+        const auto micros = static_cast<std::uint32_t>(random_() % 30'000);
         std::this_thread::sleep_for(std::chrono::microseconds(micros));
         emulator_.CutPower();
         drawing_.clear();

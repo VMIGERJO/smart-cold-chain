@@ -23,7 +23,7 @@ void SimulatedLcd::Receive(const std::uint8_t* data, std::size_t size) {
             throw std::logic_error("no such line");
         }
         for (std::size_t x = 0; x < kWidth; ++x) {
-            const bool white = ((data[at + 1 + x / 8] >> (x % 8)) & 1U) != 0;
+            const bool white = ((static_cast<unsigned>(data[at + 1 + x / 8]) >> (x % 8)) & 1U) != 0;
             black_[(number - 1) * kWidth + x] = !white;
         }
         ++lines_;
