@@ -15,6 +15,7 @@ import { LastReadings } from "./LastReadings.tsx";
 import { Memory } from "./Memory.tsx";
 import { PracticeTrips } from "./PracticeTrips.tsx";
 import { RadioLink } from "./RadioLink.tsx";
+import { Try } from "./Try.tsx";
 import type { StationControl } from "./use-station.ts";
 import type { Part } from "./views.ts";
 
@@ -72,7 +73,10 @@ export function Details({
     case "dashboard":
       return (
         <>
-          <Chart state={state} />
+          <div className="beside">
+            <Try control={control} />
+            <Chart state={state} />
+          </div>
           <LastReadings trip={state.trip} records={state.records} />
         </>
       );

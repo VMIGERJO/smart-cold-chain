@@ -24,7 +24,6 @@ export interface Temperatures {
   alarms: readonly Period[];
 }
 
-const HEIGHT = 260;
 const ALARM_HEIGHT = 8;
 
 /** Reads a colour from the stylesheet, so the canvas follows light and dark. */
@@ -83,7 +82,7 @@ function options(
   };
   return {
     width: 600,
-    height: HEIGHT,
+    height: 260,
     legend: { show: false },
     cursor: { y: false, drag: { x: false, y: false }, points: { size: 9 } },
     scales: {
@@ -149,7 +148,7 @@ export function TemperaturePlot({
     plot.current = chart;
     const redraw = (): void => chart.redraw(false);
     const size = new ResizeObserver(() =>
-      chart.setSize({ width: element.clientWidth, height: HEIGHT }),
+      chart.setSize({ width: element.clientWidth, height: element.clientHeight }),
     );
     size.observe(element);
     const theme = new MutationObserver(redraw);
@@ -170,5 +169,5 @@ export function TemperaturePlot({
     plot.current?.setData([minutes, load, air, forecast ?? minutes.map(() => null)]);
   }, [temperatures]);
 
-  return <div ref={box} />;
+  return <div ref={box} className="plot-box" />;
 }

@@ -61,10 +61,10 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
       <Stage control={control} view={view} open={open} />
       <div className="opened">
         {view === "overview" ? (
-          <>
+          <div className="beside">
             <Try control={control} />
             <Chart state={state} />
-          </>
+          </div>
         ) : (
           <Path view={view} open={open} />
         )}
