@@ -108,6 +108,8 @@ export class Station {
   #clock = 0;
   #confirmed: Reading[] = [];
   #unfinished: Reading | undefined;
+  /** The power is off, and the last slot holds the half that was written. */
+  #halfShown = false;
   #state: Snapshot;
 
   constructor(modules: Modules, random: () => number = Math.random) {
@@ -346,8 +348,22 @@ export class Station {
     if (!this.#device) return;
     this.#hardware.cutPowerAfter(this.#pick(RECORD_BYTES + 1));
     this.step();
+    // The page shows a half-written record at once. The device finds it when it starts again.
+    if (this.#unfinished && this.#endsHalfWritten()) {
+      this.#halfShown = true;
+      this.#state = { ...this.#state, slots: [...this.#state.slots, "torn"] };
+    }
     // A full memory gets no more writes, so nothing was cut halfway.
     if (this.#device) this.#powerOff();
+  }
+
+  /** Looks at the flash with a spare device. Reading changes nothing in it. */
+  #endsHalfWritten(): boolean {
+    this.#hardware.restorePower();
+    const spare = new Device(this.#modules, this.#hardware);
+    const found = spare.readAll().length;
+    const { capacity, free } = spare.summary;
+    return capacity - free > this.#state.slots.length && found === this.#confirmed.length;
   }
 
   /** Starts a new device that knows nothing, and lets it find the records in flash. */
@@ -364,7 +380,9 @@ export class Station {
     this.#unfinished = undefined;
 
     const { capacity, free } = device.summary;
-    const slots = [...this.#state.slots];
+    // What the device finds decides, also about the half that was already shown.
+    const slots = this.#state.slots.slice(0, this.#halfShown ? -1 : undefined);
+    this.#halfShown = false;
     const skippedHalf = capacity - free > slots.length && !check.keptUnfinished;
     if (check.keptUnfinished) slots.push("record");
     if (skippedHalf) slots.push("torn");

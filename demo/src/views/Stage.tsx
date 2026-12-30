@@ -1,9 +1,10 @@
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import wide from "../diagram/cold-chain.svg?raw";
 import phone from "../diagram/cold-chain-phone.svg?raw";
 import { alarmState } from "./format.ts";
 import { liveTexts } from "./live-texts.ts";
+import { MemoryRow } from "./Memory.tsx";
 import { message } from "./status.ts";
 import type { StationControl } from "./use-station.ts";
 import { areas, order, type Part, partNames, phoneAreas, type View } from "./views.ts";
@@ -16,6 +17,8 @@ const withButtons = (svg: string, places: Record<Part, string>): string => {
   );
   return svg
     .replace("<svg ", `<svg role="group" aria-label="${label}" `)
+    // The lines are for the website. Here the row of squares takes their place.
+    .replace(/(<g data-name="memory">).*?(<\/g>)/s, "$1$2")
     .replace("</svg>", `${buttons.join("")}</svg>`);
 };
 /** Both are on the page and the style sheet shows one, so a screen reader finds only that one. */
@@ -25,6 +28,12 @@ const drawings = {
     areas,
   )}</div><div class="phone">${withButtons(phone, phoneAreas)}</div>`,
 };
+
+/** The row of squares in the logger. A phone has room for fewer. */
+const rows = [
+  { drawing: ".wide", length: 8, transform: "translate(364 252) scale(1.075)" },
+  { drawing: ".phone", length: 5, transform: "translate(182 103) scale(1.2)" },
+];
 
 const partOf = (target: EventTarget | null): Part | undefined =>
   target instanceof Element
@@ -79,6 +88,12 @@ export function Stage(props: {
     for (const [name, text] of Object.entries(liveTexts(state))) {
       for (const element of box.current?.querySelectorAll(`[data-live="${name}"]`) ?? []) {
         element.textContent = text;
+      }
+    }
+    for (const { drawing, length, transform } of rows) {
+      const memory = box.current?.querySelector(`${drawing} [data-name="memory"]`);
+      if (memory) {
+        render(<MemoryRow state={state} length={length} transform={transform} />, memory);
       }
     }
   }, [state]);

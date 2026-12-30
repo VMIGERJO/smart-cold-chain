@@ -163,26 +163,26 @@
   display: block;
   width: 100%;
 }
-.memory .record {
+:is(.memory, .squares) .record {
   fill: var(--data);
 }
-.memory .waiting {
+:is(.memory, .squares) .waiting {
   fill: none;
   stroke: var(--data);
   stroke-width: 2;
 }
-.memory .free {
+:is(.memory, .squares) .free {
   fill: var(--inset);
 }
-.memory .unmeasured {
+:is(.memory, .squares) .unmeasured {
   fill: none;
   stroke: var(--panel);
   stroke-width: 2;
 }
-.memory .on-waiting {
+:is(.memory, .squares) .on-waiting {
   stroke: var(--data);
 }
-.memory .torn {
+:is(.memory, .squares) .torn {
   fill: none;
   stroke: var(--second);
   stroke-width: 2;

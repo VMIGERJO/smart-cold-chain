@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 264">
-<!-- The drawing for phones, in two rows: the box and the logger, then the gateway and the laptop. The same file is in smart-cold-chain (demo/src/diagram) and personal-website (content/portfolio). The demo fills in the data-live texts. -->
+<!-- The drawing for phones, in two rows: the box and the logger, then the gateway and the laptop. The same file is in smart-cold-chain (demo/src/diagram) and personal-website (content/portfolio). The demo fills in the data-live texts, and puts squares in the memory. -->
 <g data-name="cool-box">
 <path class="line" d="M58 40v-6h44v6"/>
 <rect class="soft" x="10" y="50" width="140" height="74" rx="4"/>
@@ -35,7 +35,10 @@
 <rect class="shape" x="178" y="58" width="68" height="66" rx="5"/>
 <rect class="screen" x="182" y="64" width="60" height="22" rx="2"/>
 <text class="reading" data-live="load" x="212" y="80" text-anchor="middle">4.8 °C</text>
-<path class="line thin" d="M187 95h4M196 95h41M187 104h4M196 104h41M187 113h4M196 113h41"/>
+<path class="line thin" d="M187 95h4M196 95h41"/>
+<g data-name="memory">
+<path class="line thin" d="M187 104h4M196 104h41M187 113h4M196 113h41"/>
+</g>
 <text x="212" y="140" text-anchor="middle">Logger</text>
 </g>
 <g data-part="early-warning">

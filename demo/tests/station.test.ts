@@ -13,7 +13,7 @@ import {
   Warning,
 } from "../src/sim/types.ts";
 import { alarmState } from "../src/views/format.ts";
-import { withoutTemperature } from "../src/views/Memory.tsx";
+import { rowStart, withoutTemperature } from "../src/views/Memory.tsx";
 import { modules, seeded } from "./modules.ts";
 
 const run = (station: Station, minutes: number): void => {
@@ -206,6 +206,31 @@ describe("power cuts", () => {
 });
 
 describe("the memory drawing", () => {
+  it("CC-05 shows a half-written record from the moment of the cut", () => {
+    let halves = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const station = new Station(modules, seeded(seed));
+      run(station, 5);
+      station.cutPower();
+      run(station, 3);
+      const during = station.snapshot.slots;
+      station.switchOn();
+      const { slots, lastRestart } = station.snapshot;
+      expect(during.includes("torn")).toBe(lastRestart!.skippedHalf);
+      if (!lastRestart!.skippedHalf) continue;
+      halves++;
+      expect(during).toEqual(slots);
+      expect(slots.indexOf("torn")).toBe(5);
+    }
+    expect(halves).toBeGreaterThan(150);
+  });
+
+  it("DEMO-09 the row in the logger holds the newest slot, and stays until it is full", () => {
+    expect([0, 1, 8, 9, 16, 1024].map((used) => rowStart(used, 8))).toEqual([
+      0, 0, 0, 8, 8, 1016,
+    ]);
+  });
+
   it("CC-06 marks whole records without a temperature, also after a half-written one", () => {
     const seed = [...Array(20).keys()].find((n) => {
       const station = new Station(modules, seeded(n));

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1214 390">
-<!-- The drawing of jordivanmigerode.be, from content/portfolio in that repository. The page fills in the data-live texts. -->
+<!-- The drawing of jordivanmigerode.be, from content/portfolio in that repository. The page fills in the data-live texts, and puts squares in the memory. -->
 <g data-name="cool-box">
 <path class="line" d="M140 98v-14h100v14"/>
 <rect class="soft" x="40" y="122" width="300" height="220" rx="6"/>
@@ -50,8 +50,10 @@
 <path class="line thin" d="M366 210h8M382 210h66"/>
 <path class="line thin" d="M366 224h8M382 224h66"/>
 <path class="line thin" d="M366 238h8M382 238h66"/>
+<g data-name="memory">
 <path class="line thin" d="M366 252h8M382 252h66"/>
 <path class="line thin" d="M366 266h8M382 266h66"/>
+</g>
 <text x="354" y="322" text-anchor="start">Logger</text>
 <text class="small" x="354" y="341" text-anchor="start">keeps every reading</text>
 </g>

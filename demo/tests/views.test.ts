@@ -26,6 +26,12 @@ test("DEMO-08: every part has an area, and its name is in both drawings", () => 
   }
 });
 
+test("DEMO-09: both drawings have a place for the row of squares", () => {
+  for (const svg of [wide, phone]) {
+    expect(svg.match(/<g data-name="memory">/g)).toHaveLength(1);
+  }
+});
+
 test("DEMO-08: both drawings have the same parts and live texts", () => {
   const names = (svg: string): string[] =>
     [...svg.matchAll(/data-(?:part|live)="[^"]*"/g)].map(([name]) => name).toSorted();
