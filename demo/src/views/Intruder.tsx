@@ -10,7 +10,12 @@ const hex = (bytes: Uint8Array): string =>
 
 function result({ intrusion }: Snapshot): string {
   if (!intrusion) return "Nobody has tried anything yet.";
-  if (intrusion.accepted) return "The gateway accepted it. That is a bug in the code.";
+  if (intrusion.result === "accepted") {
+    return "The gateway accepted it. That is a bug in the code.";
+  }
+  if (intrusion.result === "late") {
+    return "Accepted, because the radio was blocked and the logger's own message never arrived. This copy is the first one the gateway hears, and nothing in it has changed. If the same message comes again, the gateway refuses it.";
+  }
   return intrusion.kind === "repeated"
     ? "Refused. The gateway has already seen a message with this number, so it doesn't answer."
     : "Refused. The last 16 bytes no longer fit the message, and only the key can make new ones.";

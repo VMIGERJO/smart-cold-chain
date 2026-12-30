@@ -342,11 +342,37 @@ describe("a stranger with a radio", () => {
       station.step();
       for (const kind of ["repeated", "changed"] as const) {
         station.intrude(kind);
-        expect(station.snapshot.intrusion).toEqual({ kind, accepted: false });
+        expect(station.snapshot.intrusion).toEqual({ kind, result: "refused" });
       }
     }
     // The attempts did not disturb the logger either.
     expect(station.snapshot).toMatchObject({ received: 40, receivedWrong: 0 });
+  });
+
+  it("CC-05 can bring a message that never arrived, but only once", () => {
+    const station = new Station(modules, seeded(1));
+    for (let minute = 1; minute <= 10; minute++) station.step();
+    station.setOutOfReach(true);
+    // The last message arrived before the radio was blocked.
+    station.intrude("repeated");
+    expect(station.snapshot.intrusion?.result).toBe("refused");
+    for (let minute = 1; minute <= 30; minute++) {
+      const before = station.snapshot.lastSent;
+      station.step();
+      if (station.snapshot.lastSent === before) continue;
+      const results = (["changed", "repeated", "repeated", "changed"] as const).map((kind) => {
+        station.intrude(kind);
+        return station.snapshot.intrusion?.result;
+      });
+      expect(results).toEqual(["refused", "late", "refused", "refused"]);
+    }
+    station.setOutOfReach(false);
+    for (let minute = 1; minute <= 30; minute++) station.step();
+    const { records, received, receivedWrong } = station.snapshot;
+    expect(received).toBe(records.length);
+    expect(receivedWrong).toBe(0);
+    station.intrude("repeated");
+    expect(station.snapshot.intrusion?.result).toBe("refused");
   });
 
   it("CC-05 never sees the same message number twice", () => {

@@ -316,6 +316,8 @@ export class Gateway {
   #lastHash: Uint8Array = new Uint8Array(HASH_SIZE);
   /** Of the current trip, checked by the gateway, oldest first. */
   received: StoredRecord[] = [];
+  /** The last message of the logger that the gateway accepted. */
+  heard: Uint8Array | undefined;
   /** The current trip as it arrived. Undefined until the device has reported a trip. */
   bytes: TripBytes | undefined;
 
@@ -340,7 +342,9 @@ export class Gateway {
     });
     this.#exports = instance.exports as unknown as GatewayExports;
     this.#exports[INITIALIZE]?.();
-    hardware.onDeviceListens = () => this.#exports.listen();
+    hardware.onDeviceListens = () => {
+      if (this.listen()) this.heard = hardware.lastSent;
+    };
   }
 
   pair(key: Uint8Array): void {

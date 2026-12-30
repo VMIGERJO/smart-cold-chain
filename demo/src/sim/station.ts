@@ -33,6 +33,11 @@ export interface Restart extends RestartCheck {
 
 /** The same message once more, or one with a changed bit. */
 export type Intrusion = "repeated" | "changed";
+/**
+ * "late": the radio was blocked, so the copy is the first that the gateway hears of this message.
+ * It takes that, because nothing in it has changed. "accepted" must never happen.
+ */
+export type IntrusionResult = "refused" | "late" | "accepted";
 
 export const minuteOf = (trip: Trip, reading: Reading): number =>
   (reading.seconds - trip.started) / 60;
@@ -86,7 +91,7 @@ export interface Snapshot {
   /** The last message of the logger, as anyone nearby can receive it. */
   lastSent: Uint8Array | undefined;
   /** What happened to the last message that someone else sent to the gateway. */
-  intrusion: { kind: Intrusion; accepted: boolean } | undefined;
+  intrusion: { kind: Intrusion; result: IntrusionResult } | undefined;
 }
 
 /** The cool box, the simulated hardware, the gateway, and the device while it has power. */
@@ -394,8 +399,9 @@ export class Station {
   }
   /** Someone who recorded the last message sends it again, perhaps with one changed bit. */
   intrude(kind: Intrusion): void {
-    const message = this.#hardware.lastSent?.slice();
-    if (!message) return;
+    const original = this.#hardware.lastSent;
+    if (!original) return;
+    const message = original.slice();
     if (kind === "changed") {
       const place = message.length - 1 - this.#pick(message.length - 9);
       const bytes = new DataView(message.buffer);
@@ -404,10 +410,13 @@ export class Station {
       bytes.setUint32(5, 0xffffffff, true);
     }
     this.#hardware.intrude(message);
-    this.#state = {
-      ...this.#state,
-      intrusion: { kind, accepted: this.#gateway.listen() },
-    };
+    let result: IntrusionResult = "refused";
+    if (this.#gateway.listen()) {
+      const late = kind === "repeated" && this.#gateway.heard !== original;
+      result = late ? "late" : "accepted";
+      if (late) this.#gateway.heard = original;
+    }
+    this.#state = { ...this.#state, intrusion: { kind, result } };
   }
   setUnplugged(unplugged: boolean): void {
     this.#hardware.setLoadPlugged(!unplugged);
