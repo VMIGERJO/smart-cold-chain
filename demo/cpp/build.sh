@@ -18,8 +18,23 @@ fi
 core=../firmware/components/cold_chain_core
 tests=../tests
 simulation=../simulation
-flags=(-std=c++17 -Oz -flto -Wall -Wextra -Werror -sSTANDALONE_WASM --no-entry -I "$core/include")
 mkdir -p src/wasm
+
+# The code that this project shares with others. The same version as in ../CMakeLists.txt.
+kit_commit=45a96c7648900676676a0a248dac4c52c9fa19c6
+kit_hash=1f295d1efb76f7cad4c934cf11c6471353b583cc4e05b44278689fac702fdd9d
+kit=../build/device-kit-$kit_commit
+if [ ! -d "$kit" ]; then
+  mkdir -p ../build
+  curl --fail --silent --show-error --location --output "$kit.tar.gz" \
+    "https://github.com/VMIGERJO/device-kit/archive/$kit_commit.tar.gz"
+  echo "$kit_hash  $kit.tar.gz" | shasum -a 256 --check --quiet
+  tar xzf "$kit.tar.gz" -C ../build
+fi
+flags=(-std=c++17 -Oz -flto -Wall -Wextra -Werror -sSTANDALONE_WASM --no-entry
+  -I "$core/include" -I "$kit/include")
+# Without the encryption: the page has its own library for that.
+kit_sources=("$kit"/src/{duty_cycle,hash_log,lora,radio_keys,sealed_message}.cpp)
 
 # LiteRT for Microcontrollers, which runs the AI model. The same version as in ../CMakeLists.txt.
 model=../firmware/components/cold_chain_model
@@ -44,12 +59,12 @@ wait
 
 em++ "${flags[@]}" -fno-exceptions -fno-rtti -DTF_LITE_STATIC_MEMORY -DTF_LITE_STRIP_ERROR_STRINGS \
   -isystem "$litert" -isystem "$litert/third_party/flatbuffers/include" -I "$model/include" \
-  cpp/device.cpp "$core"/src/*.cpp "$model"/src/*.cpp "$objects"/*.o -o src/wasm/device.wasm
-em++ "${flags[@]}" -fno-exceptions -fno-rtti cpp/gateway.cpp "$core"/src/*.cpp -o src/wasm/gateway.wasm
-em++ "${flags[@]}" -fwasm-exceptions -I "$tests" -I "$simulation" \
-  cpp/hardware.cpp "$simulation/cool_box.cpp" "$tests/simulated_flash.cpp" "$tests/simulated_probes.cpp" \
-  "$tests/simulated_radio.cpp" "$core/src/lora.cpp" -o src/wasm/hardware.wasm
-em++ "${flags[@]}" -fwasm-exceptions -I "$tests" -I "$simulation" \
+  cpp/device.cpp "$core"/src/*.cpp "${kit_sources[@]}" "$model"/src/*.cpp "$objects"/*.o -o src/wasm/device.wasm
+em++ "${flags[@]}" -fno-exceptions -fno-rtti cpp/gateway.cpp "$core"/src/*.cpp "${kit_sources[@]}" -o src/wasm/gateway.wasm
+em++ "${flags[@]}" -fwasm-exceptions -I "$tests" -I "$kit/testing" -I "$simulation" \
+  cpp/hardware.cpp "$simulation/cool_box.cpp" "$kit/testing/simulated_flash.cpp" "$tests/simulated_probes.cpp" \
+  "$kit/testing/simulated_radio.cpp" "$kit/src/lora.cpp" -o src/wasm/hardware.wasm
+em++ "${flags[@]}" -fwasm-exceptions -I "$tests" -I "$kit/testing" -I "$simulation" \
   cpp/practice.cpp "$simulation/cool_box.cpp" "$simulation/practice_trip.cpp" \
   "$tests/simulated_probes.cpp" "$core/src/alarm.cpp" "$core/src/ds18b20.cpp" \
   -o src/wasm/practice.wasm

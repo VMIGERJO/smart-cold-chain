@@ -6,7 +6,7 @@
 #include <memory>
 
 #include "cold_chain/record_receiver.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_probes.hpp"
@@ -49,7 +49,7 @@ protected:
               air(test.probes, kAirProbe),
               log(test.records, HostSha256),
               trips(test.trip_flash, log, HostSha256),
-              seal(test.device_keys, esp_platform::PsaAes256Gcm()),
+              seal(test.device_keys, device_kit::PsaAes256Gcm()),
               sender(log, test.device_radio, seal, test.waves, LoraSettings{}),
               store(test.calibration_flash, HostSha256),
               logger({load, air, kLoadProbe, test.probes, log, trips, sender, store,
@@ -118,7 +118,7 @@ protected:
     FakePredictor predictor;
     FakeLid lid;
     FakeBattery battery;
-    RecordReceiver receiver{gateway_radio, gateway_keys, esp_platform::PsaAes256Gcm(), waves,
+    RecordReceiver receiver{gateway_radio, gateway_keys, device_kit::PsaAes256Gcm(), waves,
                             memory,        HostSha256,   LoraSettings{}};
     std::unique_ptr<Running> device;
     std::uint32_t minute = 0;

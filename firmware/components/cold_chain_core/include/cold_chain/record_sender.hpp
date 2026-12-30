@@ -2,13 +2,13 @@
 
 #include <cstdint>
 
-#include "cold_chain/duty_cycle.hpp"
-#include "cold_chain/lora.hpp"
-#include "cold_chain/radio.hpp"
 #include "cold_chain/radio_message.hpp"
 #include "cold_chain/record_log.hpp"
-#include "cold_chain/sealed_message.hpp"
 #include "cold_chain/trip.hpp"
+#include "device_kit/duty_cycle.hpp"
+#include "device_kit/lora.hpp"
+#include "device_kit/radio.hpp"
+#include "device_kit/sealed_message.hpp"
 
 namespace cold_chain {
 

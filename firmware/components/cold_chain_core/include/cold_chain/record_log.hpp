@@ -3,25 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "cold_chain/flash_device.hpp"
 #include "cold_chain/record.hpp"
+#include "device_kit/flash_device.hpp"
+#include "device_kit/hash_log.hpp"
 
 namespace cold_chain {
-
-enum class LogStatus {
-    kOk,
-    kNotMounted,
-    kFull,
-    kFlashError,
-    kHashError,
-    kNotVerified,  // the record did not read back as written
-};
-
-struct LogSummary {
-    std::uint32_t records = 0;
-    std::uint32_t torn_slots = 0;     // writes that never finished
-    std::uint32_t damaged_slots = 0;  // stored records that changed afterwards
-};
 
 // A place in the log, just after the last record that was read from it. RecordLog::Begin gives the
 // one before the oldest record.
@@ -48,21 +34,24 @@ public:
     virtual void OnRecord(const Record& record) = 0;
 };
 
-// An append-only log of temperature records in flash (CC-05, CC-06).
+// An append-only log of temperature records in flash (CC-05, CC-06). HashLog keeps them safe, and this
+// turns records into bytes and back.
 //
 // Once Append returns kOk, a power cut cannot lose or change that record. A full log refuses new
 // records and never overwrites old ones; only EraseAll removes them.
 class RecordLog {
 public:
     // `flash` must outlive the log.
-    RecordLog(FlashDevice& flash, Sha256 sha256) : flash_(flash), sha256_(sha256) {}
+    RecordLog(FlashDevice& flash, Sha256 sha256) : log_(flash, sha256, IsRecord) {}
 
     // Finds the end of the log. Call after every start, before anything else. `start` is what the
     // first record is linked to: the hash of the trip.
     LogStatus Mount(const Digest& start = {});
 
     // Whether the log holds a record that is linked to `start`. Works without Mount.
-    LogStatus HasRecordAfter(const Digest& start, bool& found);
+    LogStatus HasRecordAfter(const Digest& start, bool& found) {
+        return log_.HasSlotAfter(start, found);
+    }
 
     // After kFlashError or kNotVerified, call Mount before appending again. The reading may or may
     // not have been stored; appending it a second time is safe.
@@ -71,7 +60,10 @@ public:
     // Passes every intact record to `sink`, oldest first.
     LogStatus ForEach(RecordSink& sink);
 
-    LogCursor Begin() const { return {0, 0, start_}; }
+    LogCursor Begin() const {
+        const HashLog::Cursor begin = log_.Begin();
+        return {begin.next_slot, 0, begin.last_hash};
+    }
 
     // Reads the next intact record after `cursor` and moves the cursor past it. Leaves `found` false
     // and the cursor where it was if there is none yet. A cursor stays valid until EraseAll.
@@ -80,26 +72,16 @@ public:
     // Removes all records. After a power cut during this call, the oldest records may remain.
     LogStatus EraseAll();
 
-    LogSummary Summary() const { return state_.summary; }
-    std::size_t CapacitySlots() const { return flash_.Size() / kRecordSize; }
-    std::size_t FreeSlots() const { return CapacitySlots() - state_.next_slot; }
-    std::uint32_t NextSequence() const { return state_.next_sequence; }
+    LogSummary Summary() const { return log_.Summary(); }
+    std::size_t CapacitySlots() const { return log_.CapacitySlots(); }
+    std::size_t FreeSlots() const { return log_.FreeSlots(); }
+    std::uint32_t NextSequence() const { return next_sequence_; }
 
 private:
-    struct State {
-        std::size_t next_slot = 0;
-        std::uint32_t next_sequence = 0;
-        Digest last_hash{};
-        LogSummary summary;
-    };
+    static bool IsRecord(const SlotBytes& slot);
 
-    LogStatus Scan(State& state, RecordSink* sink);
-
-    FlashDevice& flash_;
-    Sha256 sha256_;
-    Digest start_{};
-    State state_;
-    bool mounted_ = false;
+    HashLog log_;
+    std::uint32_t next_sequence_ = 0;
 };
 
 }  // namespace cold_chain

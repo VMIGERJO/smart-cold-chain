@@ -48,17 +48,13 @@ add_library(radiolib STATIC ${RADIOLIB_SOURCES})
 target_compile_options(radiolib PRIVATE -w -fno-sanitize=nonnull-attribute)
 target_include_directories(radiolib SYSTEM PUBLIC ${radiolib_SOURCE_DIR}/src)
 
-# TF-PSA-Crypto encrypts the radio messages. ESP-IDF comes with the same library on the board. 1.1 is
-# its branch with long-term support.
-FetchContent_Declare(psa_crypto
-  URL https://github.com/Mbed-TLS/TF-PSA-Crypto/releases/download/tf-psa-crypto-1.1.2/tf-psa-crypto-1.1.2.tar.bz2
-  URL_HASH SHA256=799764c15cebd0d8cc161c71f9601009b2992f471828739fb4d72573b87f8298
-  SYSTEM EXCLUDE_FROM_ALL)
-# It uses an old way to declare options, which only looks at the cache.
-foreach(PART ENABLE_TESTING ENABLE_PROGRAMS GEN_FILES)
-  set(${PART} OFF CACHE BOOL "In TF-PSA-Crypto" FORCE)
-endforeach()
-FetchContent_MakeAvailable(psa_crypto)
+# The storage, radio and encryption code that this project shares with others. The board and the demo
+# get the same version: see firmware/components/cold_chain_core/idf_component.yml and
+# demo/cpp/build.sh.
+FetchContent_Declare(device_kit
+  URL https://github.com/VMIGERJO/device-kit/archive/45a96c7648900676676a0a248dac4c52c9fa19c6.tar.gz
+  URL_HASH SHA256=1f295d1efb76f7cad4c934cf11c6471353b583cc4e05b44278689fac702fdd9d)
+FetchContent_MakeAvailable(device_kit)
 
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
 
@@ -72,29 +68,26 @@ add_library(cold_chain_core
   ${CORE}/src/console.cpp
   ${CORE}/src/device.cpp
   ${CORE}/src/ds18b20.cpp
-  ${CORE}/src/duty_cycle.cpp
   ${CORE}/src/forecast.cpp
   ${CORE}/src/guarded_predictor.cpp
   ${CORE}/src/history.cpp
   ${CORE}/src/host_records.cpp
   ${CORE}/src/lid.cpp
   ${CORE}/src/logger.cpp
-  ${CORE}/src/lora.cpp
   ${CORE}/src/pairing.cpp
   ${CORE}/src/picture.cpp
   ${CORE}/src/pin_one_wire.cpp
-  ${CORE}/src/radio_keys.cpp
   ${CORE}/src/radio_message.cpp
   ${CORE}/src/record.cpp
   ${CORE}/src/record_log.cpp
   ${CORE}/src/record_receiver.cpp
   ${CORE}/src/record_sender.cpp
   ${CORE}/src/screens.cpp
-  ${CORE}/src/sealed_message.cpp
   ${CORE}/src/sharp_display.cpp
   ${CORE}/src/trip.cpp
   ${CORE}/src/trip_keeper.cpp)
 target_include_directories(cold_chain_core PUBLIC ${CORE}/include)
+target_link_libraries(cold_chain_core PUBLIC device_kit)
 
 add_library(cold_chain_model STATIC ${MODEL}/src/model_data.cpp ${MODEL}/src/model_predictor.cpp)
 target_compile_options(cold_chain_model PRIVATE -O2)
@@ -104,12 +97,6 @@ target_link_libraries(cold_chain_model PUBLIC cold_chain_core litert)
 add_library(cold_chain_radio STATIC firmware/components/cold_chain_radio/src/lora_radio.cpp)
 target_include_directories(cold_chain_radio PUBLIC firmware/components/cold_chain_radio/include)
 target_link_libraries(cold_chain_radio PUBLIC cold_chain_core radiolib)
-
-# The same file as on the board.
-set(PLATFORM firmware/components/esp_platform)
-add_library(cold_chain_cipher STATIC ${PLATFORM}/src/psa_aes_gcm.cpp)
-target_include_directories(cold_chain_cipher PUBLIC ${PLATFORM}/include)
-target_link_libraries(cold_chain_cipher PUBLIC cold_chain_core PRIVATE tfpsacrypto)
 
 # The simulated cool box, and trips with it to practise a prediction on.
 add_library(cold_chain_practice STATIC
@@ -126,9 +113,9 @@ target_link_libraries(cold_chain_practice PUBLIC cold_chain_core)
 add_executable(cold_chain_practice_trips simulation/practice_trips.cpp)
 target_link_libraries(cold_chain_practice_trips PRIVATE cold_chain_practice)
 
-add_executable(cold_chain_forecast simulation/forecast.cpp tests/sha256_host.cpp)
+add_executable(cold_chain_forecast simulation/forecast.cpp)
 target_include_directories(cold_chain_forecast PRIVATE tests)
-target_link_libraries(cold_chain_forecast PRIVATE cold_chain_practice cold_chain_model)
+target_link_libraries(cold_chain_forecast PRIVATE cold_chain_practice cold_chain_model device_kit_testing)
 
 add_executable(cold_chain_tests
   tests/alarm_test.cpp
@@ -140,7 +127,6 @@ add_executable(cold_chain_tests
   tests/cool_box_test.cpp
   tests/device_test.cpp
   tests/ds18b20_test.cpp
-  tests/duty_cycle_test.cpp
   tests/forecast_score_test.cpp
   tests/forecast_test.cpp
   tests/guarded_predictor_test.cpp
@@ -148,57 +134,37 @@ add_executable(cold_chain_tests
   tests/lid_test.cpp
   tests/logger_test.cpp
   tests/lora_radio_test.cpp
-  tests/lora_test.cpp
   tests/model_predictor_test.cpp
   tests/pin_one_wire_test.cpp
   tests/power_cut_test.cpp
   tests/practice_trip_test.cpp
-  tests/radio_keys_test.cpp
   tests/radio_link_test.cpp
   tests/radio_message_test.cpp
   tests/record_log_test.cpp
   tests/record_test.cpp
-  tests/sha256_host.cpp
-  tests/sealed_message_test.cpp
   tests/sharp_display_test.cpp
-  tests/simulated_flash.cpp
-  tests/simulated_flash_test.cpp
   tests/simulated_lcd.cpp
-  tests/simulated_radio.cpp
   tests/simulated_sx1262.cpp
   tests/simulated_wire.cpp
   tests/trip_keeper_test.cpp
   tests/trip_test.cpp)
-target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice cold_chain_model cold_chain_radio cold_chain_cipher GTest::gtest_main)
+target_link_libraries(cold_chain_tests PRIVATE cold_chain_practice cold_chain_model cold_chain_radio device_kit_psa device_kit_testing GTest::gtest_main)
 
 # A whole trip on simulated parts. The Python gateway starts it, and talks to it as to the board.
 add_executable(cold_chain_trip
   simulation/trip.cpp
-  simulation/trip_options.cpp
-  tests/sha256_host.cpp
-  tests/simulated_flash.cpp
-  tests/simulated_radio.cpp)
+  simulation/trip_options.cpp)
 target_include_directories(cold_chain_trip PRIVATE tests)
-target_link_libraries(cold_chain_trip PRIVATE cold_chain_practice cold_chain_model cold_chain_cipher)
+target_link_libraries(cold_chain_trip PRIVATE cold_chain_practice cold_chain_model device_kit_psa device_kit_testing)
 
 # The world around the firmware in the emulator. See firmware/emulator.
 add_executable(cold_chain_bench
   simulation/bench.cpp
   simulation/emulator.cpp
   simulation/trip_options.cpp
-  tests/sha256_host.cpp
-  tests/simulated_flash.cpp
   tests/simulated_lcd.cpp)
 target_include_directories(cold_chain_bench PRIVATE tests)
-target_link_libraries(cold_chain_bench PRIVATE cold_chain_practice cold_chain_cipher)
-
-if(NOT APPLE)
-  find_package(OpenSSL REQUIRED)
-  target_link_libraries(cold_chain_bench PRIVATE OpenSSL::Crypto)
-  target_link_libraries(cold_chain_forecast PRIVATE OpenSSL::Crypto)
-  target_link_libraries(cold_chain_tests PRIVATE OpenSSL::Crypto)
-  target_link_libraries(cold_chain_trip PRIVATE OpenSSL::Crypto)
-endif()
+target_link_libraries(cold_chain_bench PRIVATE cold_chain_practice device_kit_psa device_kit_testing)
 
 enable_testing()
 include(GoogleTest)

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "byte_order.hpp"
+#include "device_kit/byte_order.hpp"
 
 namespace cold_chain {
 namespace {

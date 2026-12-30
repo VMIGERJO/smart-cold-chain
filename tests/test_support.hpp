@@ -6,9 +6,9 @@
 #include "cold_chain/calibration.hpp"
 #include "cold_chain/ds18b20.hpp"
 #include "cold_chain/lid.hpp"
-#include "cold_chain/radio_keys.hpp"
 #include "cold_chain/record_log.hpp"
 #include "cold_chain/trip.hpp"
+#include "device_kit/radio_keys.hpp"
 
 // Invented probe numbers. 0x28 is the family code of the DS18B20.
 inline constexpr cold_chain::ProbeId kLoadProbe{0x28, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x29};

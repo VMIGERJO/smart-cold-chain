@@ -2,7 +2,7 @@
 
 #include "cold_chain/device.hpp"
 #include "cold_chain/one_wire_bus.hpp"
-#include "cold_chain/radio.hpp"
+#include "device_kit/radio.hpp"
 
 namespace esp_platform {
 

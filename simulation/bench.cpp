@@ -23,8 +23,8 @@
 #include <unistd.h>
 
 #include "cold_chain/record_receiver.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "emulator.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
 #include "random_key.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
@@ -145,7 +145,7 @@ public:
         if (!keys_.Load() || !keys_.Change(key, true)) {
             throw std::runtime_error("the gateway has no key");
         }
-        receiver_.emplace(radio_, keys_, esp_platform::PsaAes256Gcm(), radio_, records_, HostSha256,
+        receiver_.emplace(radio_, keys_, device_kit::PsaAes256Gcm(), radio_, records_, HostSha256,
                           LoraSettings{});
         // The logger gets the same key over its cable, right after its first measurement.
         options_.commands[1] = ";say key " + Hex(key.data(), key.size()) + options_.commands[1];

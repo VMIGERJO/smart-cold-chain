@@ -2,7 +2,8 @@
 
 #include <array>
 
-#include "cold_chain/radio_keys.hpp"
+#include "cold_chain/kit.hpp"
+#include "device_kit/radio_keys.hpp"
 
 namespace cold_chain {
 

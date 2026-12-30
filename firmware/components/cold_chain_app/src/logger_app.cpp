@@ -4,12 +4,12 @@
 #include <cstring>
 
 #include "cold_chain/device.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_platform/chip_clock.hpp"
 #include "esp_platform/partition_flash.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
 #include "esp_platform/psa_sha256.hpp"
 #include "esp_pm.h"
 #include "esp_system.h"
@@ -140,7 +140,7 @@ void RunLogger(LoggerBoard& board) {
     if (!keys.Load()) {
         ESP_LOGE(kTag, "the radio key can't be read, so nothing is sent");
     }
-    static DeviceSeal seal(keys, esp_platform::PsaAes256Gcm());
+    static DeviceSeal seal(keys, device_kit::PsaAes256Gcm());
     static RecordSender sender(log, radio, seal, timer, LoraSettings{});
     static CalibrationStore calibrations(calibration_flash, esp_platform::PsaSha256);
     static GuardedPredictor predictor(board.Model(), model_note);

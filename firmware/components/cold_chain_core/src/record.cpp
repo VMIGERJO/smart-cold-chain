@@ -1,8 +1,6 @@
 #include "cold_chain/record.hpp"
 
-#include <algorithm>
-
-#include "byte_order.hpp"
+#include "device_kit/byte_order.hpp"
 
 namespace cold_chain {
 namespace {
@@ -50,7 +48,7 @@ bool GetSensor(const RecordBytes& bytes, std::size_t offset, SensorReading& sens
 
 }  // namespace
 
-bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, RecordBytes& out) {
+bool EncodeRecordData(const Record& record, RecordBytes& out) {
     if (record.version != kRecordVersion && record.version != kWithoutLid) {
         return false;
     }
@@ -74,26 +72,11 @@ bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, R
     }
     PutNumber(out, kLoadCalibrationOffset, record.reading.load.calibration);
     PutNumber(out, kAirCalibrationOffset, record.reading.air.calibration);
-
-    Digest hash{};
-    if (!ComputeHash(out, previous, sha256, hash)) {
-        return false;
-    }
-    std::copy(hash.begin(), hash.end(), out.begin() + kHashOffset);
     return true;
 }
 
-Digest StoredHash(const RecordBytes& bytes) {
-    Digest hash{};
-    std::copy(bytes.begin() + kHashOffset, bytes.end(), hash.begin());
-    return hash;
-}
-
-bool ComputeHash(const RecordBytes& bytes, const Digest& previous, Sha256 sha256, Digest& out) {
-    std::array<std::uint8_t, sizeof(Digest) + kHashOffset> input{};
-    const auto data = std::copy(previous.begin(), previous.end(), input.begin());
-    std::copy_n(bytes.begin(), kHashOffset, data);
-    return sha256(input.data(), input.size(), out);
+bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, RecordBytes& out) {
+    return EncodeRecordData(record, out) && LinkSlot(out, previous, sha256);
 }
 
 bool DecodeRecord(const RecordBytes& bytes, Record& out) {

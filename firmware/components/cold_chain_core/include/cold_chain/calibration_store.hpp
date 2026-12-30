@@ -4,8 +4,8 @@
 #include <cstdint>
 
 #include "cold_chain/calibration.hpp"
-#include "cold_chain/flash_device.hpp"
 #include "cold_chain/record.hpp"
+#include "device_kit/flash_device.hpp"
 
 namespace cold_chain {
 

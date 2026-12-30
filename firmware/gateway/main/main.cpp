@@ -7,11 +7,11 @@
 #include "cold_chain/board_radio.hpp"
 #include "cold_chain/pairing.hpp"
 #include "cold_chain/record_receiver.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_platform/chip_clock.hpp"
 #include "esp_platform/partition_flash.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
 #include "esp_platform/psa_sha256.hpp"
 #include "esp_platform/usb_lines.hpp"
 
@@ -66,7 +66,7 @@ extern "C" void app_main() {
     static std::optional<RecordReceiver> receiver;
     const auto start = [] {
         // It starts without saved airtime, so pairing again and again can't get round the limit.
-        receiver.emplace(radio, keys, esp_platform::PsaAes256Gcm(), timer, host,
+        receiver.emplace(radio, keys, device_kit::PsaAes256Gcm(), timer, host,
                          esp_platform::PsaSha256, LoraSettings{});
     };
     start();
