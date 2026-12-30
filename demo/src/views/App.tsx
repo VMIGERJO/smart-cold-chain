@@ -33,12 +33,10 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
   const control = useStation(modules);
   const { state } = control;
   const [view, setView] = useState<View>(() => viewOf(location.hash));
-  const [look, setLook] = useState<Part>();
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const follow = (): void => {
-      setLook(undefined);
       setView(viewOf(location.hash));
     };
     addEventListener("hashchange", follow);
@@ -46,7 +44,6 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
   }, []);
 
   const open = (next: View): void => {
-    setLook(undefined);
     setView(next);
     location.hash = next;
     top.current?.scrollIntoView();
@@ -61,11 +58,11 @@ export function App({ modules }: { modules: Modules }): ComponentChildren {
         hardware is simulated, and an hour takes 15 seconds.
       </Title>
       <div ref={top} className="top-of-stage" />
-      <Stage control={control} view={view} look={look} open={open} />
+      <Stage control={control} view={view} open={open} />
       <div className="opened">
         {view === "overview" ? (
           <>
-            <Try control={control} onLook={setLook} />
+            <Try control={control} />
             <Chart state={state} />
           </>
         ) : (

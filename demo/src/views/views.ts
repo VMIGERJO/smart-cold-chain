@@ -27,3 +27,15 @@ export const areas: Record<Part, string> = {
   alarm: "M1062 76H1200V202H1062z",
   report: "M1062 208H1210V358H1062z",
 };
+
+/** The same for the drawing on a phone. */
+export const phoneAreas: Record<Part, string> = {
+  box: "M3 32H157V146H3z",
+  probe: "M3 3H241V54H165V28H3z",
+  logger: "M173 56H252V146H173z",
+  forecast: "M274 26H387V134H274z",
+  radio: "M3 154H326V175H88V261H3z",
+  dashboard: "M93 178H206V261H93z",
+  alarm: "M208 178H280V261H208z",
+  report: "M282 178H387V261H282z",
+};

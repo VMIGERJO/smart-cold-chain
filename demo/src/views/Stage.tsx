@@ -1,25 +1,29 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import wide from "../diagram/cold-chain.svg?raw";
+import phone from "../diagram/cold-chain-phone.svg?raw";
 import { alarmState } from "./format.ts";
 import { liveTexts } from "./live-texts.ts";
 import { message } from "./status.ts";
 import type { StationControl } from "./use-station.ts";
-import { areas, order, type Part, partNames, type View } from "./views.ts";
+import { areas, order, type Part, partNames, phoneAreas, type View } from "./views.ts";
 
-const buttons = order
-  .map(
+const label = "The system. Select a part to open it.";
+const withButtons = (svg: string, places: Record<Part, string>): string => {
+  const buttons = order.map(
     (part) =>
-      `<path class="hit" data-open="${part}" d="${areas[part]}" tabindex="0" role="button" aria-label="${partNames[part]}"/>`,
-  )
-  .join("");
-const drawing = {
-  __html: wide
-    .replace(
-      'viewBox="0 0 1214 390"',
-      'viewBox="14 8 1200 378" role="group" aria-label="The system. Select a part to open it."',
-    )
-    .replace("</svg>", `${buttons}</svg>`),
+      `<path class="hit" data-open="${part}" d="${places[part]}" tabindex="0" role="button" aria-label="${partNames[part]}"/>`,
+  );
+  return svg
+    .replace("<svg ", `<svg role="group" aria-label="${label}" `)
+    .replace("</svg>", `${buttons.join("")}</svg>`);
+};
+/** Both are on the page and the style sheet shows one, so a screen reader finds only that one. */
+const drawings = {
+  __html: `<div class="wide">${withButtons(
+    wide.replace('viewBox="0 0 1214 390"', 'viewBox="14 8 1200 378"'),
+    areas,
+  )}</div><div class="phone">${withButtons(phone, phoneAreas)}</div>`,
 };
 
 const partOf = (target: EventTarget | null): Part | undefined =>
@@ -53,15 +57,11 @@ function Status({ control }: { control: StationControl }): ComponentChildren {
 export function Stage(props: {
   control: StationControl;
   view: View;
-  /** The part to bring into view on a narrow screen. */
-  look: Part | undefined;
   open: (view: View) => void;
 }): ComponentChildren {
-  const { control, view, look, open } = props;
+  const { control, view, open } = props;
   const { state } = control;
   const box = useRef<HTMLDivElement>(null);
-  /** An address such as #alarm starts at its part, without sliding there. */
-  const shown = useRef(false);
 
   useEffect(() => {
     for (const [name, text] of Object.entries(liveTexts(state))) {
@@ -97,24 +97,6 @@ export function Stage(props: {
     };
   }, [view, open]);
 
-  const target = look ?? (view === "overview" ? undefined : view);
-  useEffect(() => {
-    const strip = box.current;
-    if (!strip) return;
-    const part = target && strip.querySelector(`[data-open="${target}"]`);
-    const place = part?.getBoundingClientRect();
-    const left = place
-      ? strip.scrollLeft +
-        place.left -
-        strip.getBoundingClientRect().left +
-        place.width / 2 -
-        strip.clientWidth / 2
-      : 0;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    strip.scrollTo({ left, behavior: still || !shown.current ? "auto" : "smooth" });
-    shown.current = true;
-  }, [target, view]);
-
   return (
     <div className="stage drawing">
       <div
@@ -125,7 +107,7 @@ export function Stage(props: {
         data-power={state.powered ? "on" : "off"}
         data-reach={state.outOfReach || !state.powered ? "no" : "yes"}
         data-probe={state.unplugged ? "unplugged" : "in"}
-        dangerouslySetInnerHTML={drawing}
+        dangerouslySetInnerHTML={drawings}
       />
       <Status control={control} />
     </div>

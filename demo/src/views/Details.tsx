@@ -42,10 +42,12 @@ export function Details({
     case "logger":
       return (
         <>
-          <Hardware />
           <Memory state={state} />
           <Battery control={control} />
           <HundredCuts modules={modules} />
+          <Folded title="Hardware: parts and wiring">
+            <Hardware />
+          </Folded>
         </>
       );
     case "forecast":

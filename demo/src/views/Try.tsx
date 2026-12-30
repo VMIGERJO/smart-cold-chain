@@ -3,13 +3,7 @@ import { message } from "./status.ts";
 import type { StationControl } from "./use-station.ts";
 import type { Part } from "./views.ts";
 
-export function Try({
-  control,
-  onLook,
-}: {
-  control: StationControl;
-  onLook: (part: Part) => void;
-}): ComponentChildren {
+export function Try({ control }: { control: StationControl }): ComponentChildren {
   const { state, act, running, setRunning, startOver } = control;
   const { lidOpen, powered, outOfReach, unplugged } = state;
   const things: { part: Part; on: boolean; label: string; text: string; run: () => void }[] = [
@@ -60,14 +54,7 @@ export function Try({
       <ul>
         {things.map(({ part, on, label, text, run }) => (
           <li key={part}>
-            <button
-              type="button"
-              className={on ? "is-on" : "quiet"}
-              onClick={() => {
-                run();
-                onLook(part);
-              }}
-            >
+            <button type="button" className={on ? "is-on" : "quiet"} onClick={run}>
               {label}
             </button>
             <span className="muted small">{text}</span>

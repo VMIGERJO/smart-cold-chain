@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { areas, order, partNames, viewOf } from "../src/views/views.ts";
+import { areas, order, partNames, phoneAreas, viewOf } from "../src/views/views.ts";
 
-const drawing = readFileSync(new URL("../src/diagram/cold-chain.svg", import.meta.url), "utf8");
+const read = (name: string): string =>
+  readFileSync(new URL(`../src/diagram/${name}.svg`, import.meta.url), "utf8");
+const wide = read("cold-chain");
+const phone = read("cold-chain-phone");
 
 test("every part has its own address", () => {
   for (const part of order) expect(viewOf(`#${part}`)).toBe(part);
@@ -14,9 +17,20 @@ test("an unknown address shows the overview", () => {
   expect(viewOf("#something")).toBe("overview");
 });
 
-test("every part has an area, and its name is in the drawing", () => {
+test("DEMO-08: every part has an area, and its name is in both drawings", () => {
   for (const part of order) {
     expect(areas[part]).toMatch(/^M.*z$/);
-    expect(drawing).toContain(`>${partNames[part]}<`);
+    expect(phoneAreas[part]).toMatch(/^M.*z$/);
+    expect(wide).toContain(`>${partNames[part]}<`);
+    expect(phone).toContain(`>${partNames[part]}<`);
   }
+});
+
+test("DEMO-08: both drawings have the same parts and live texts", () => {
+  const names = (svg: string): string[] =>
+    [...svg.matchAll(/data-(?:part|live)="[^"]*"/g)].map(([name]) => name).toSorted();
+  // The phone has no room for the line about the calibration.
+  expect(names(phone)).toEqual(
+    names(wide).filter((name) => name !== 'data-part="calibration"'),
+  );
 });

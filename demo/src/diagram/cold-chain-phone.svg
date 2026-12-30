@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 264">
+<!-- The drawing for phones, in two rows: the box and the logger, then the gateway and the laptop. The same file is in smart-cold-chain (demo/src/diagram) and personal-website (content/portfolio). The demo fills in the data-live texts. -->
+<g data-name="cool-box">
+<path class="line" d="M58 40v-6h44v6"/>
+<rect class="soft" x="10" y="50" width="140" height="74" rx="4"/>
+<rect class="shape" x="19" y="58" width="122" height="58" rx="2"/>
+<rect class="soft" x="6" y="40" width="148" height="11" rx="3"/>
+</g>
+<g data-name="ice-packs">
+<rect class="cold" x="24" y="72" width="14" height="40" rx="2"/>
+<rect class="cold" x="122" y="72" width="14" height="40" rx="2"/>
+</g>
+<g data-name="load">
+<path class="shape" d="M45 77h22v17h-22zM69 77h22v17h-22zM93 77h22v17h-22zM45 95h22v17h-22zM69 95h22v17h-22zM93 95h22v17h-22z"/>
+<path class="line thin" d="M52 77v5h8v-5M76 77v5h8v-5M100 77v5h8v-5M52 95v5h8v-5M76 95v5h8v-5M100 95v5h8v-5"/>
+</g>
+<text x="80" y="140" text-anchor="middle">Cool box</text>
+<g data-part="temperature-probes">
+<g data-name="air-probe">
+<path class="line wire" d="M194 58v-8"/>
+<rect class="probe" x="189" y="35" width="10" height="16" rx="3"/>
+</g>
+<g data-name="load-probe">
+<path class="line wire" d="M178 68H89q-5 0-5 5v8"/>
+<rect class="probe" x="79" y="79" width="10" height="20" rx="3"/>
+</g>
+<text x="80" y="17" text-anchor="middle">Temperature probe</text>
+<path class="lead" d="M80 22v55"/>
+<text class="small" x="204" y="14" text-anchor="middle">Outside air</text>
+<text class="small" data-live="air" x="204" y="29" text-anchor="middle"></text>
+</g>
+<g data-part="record-log">
+<path class="line" d="M234 58V43"/>
+<circle class="solid" cx="234" cy="40" r="4"/>
+<rect class="shape" x="178" y="58" width="68" height="66" rx="5"/>
+<rect class="screen" x="182" y="64" width="60" height="22" rx="2"/>
+<text class="reading" data-live="load" x="212" y="80" text-anchor="middle">4.8 °C</text>
+<path class="line thin" d="M187 95h4M196 95h41M187 104h4M196 104h41M187 113h4M196 113h41"/>
+<text x="212" y="140" text-anchor="middle">Logger</text>
+</g>
+<g data-part="early-warning">
+<path class="lead" d="M246 78h14M272 78h14"/>
+<path class="line graph" d="M294 86l16-4 14-8"/>
+<path class="line forecast" d="M324 74l16-12 16-19"/>
+<circle class="probe" cx="357" cy="42" r="5"/>
+<text x="328" y="111" text-anchor="middle">Early warning</text>
+<text class="small" data-live="warning" x="328" y="126" text-anchor="middle">an hour ahead</text>
+</g>
+<g data-part="radio-link">
+<path class="line wave" d="M244 32a11 11 0 0 1 0 16M251 26a20 20 0 0 1 0 28"/>
+<path class="line" d="M260 36q6 4 6 14v90q0 10-10 10H54q-10 0-10 10v2"/>
+<path class="solid" d="M44 174l-6-12h12z"/>
+<text x="62" y="169">Radio</text>
+<text class="small" data-live="radio" x="110" y="169">waits when the connection is down</text>
+<g data-name="gateway">
+<path class="line" d="M44 208v-22"/>
+<circle class="solid" cx="44" cy="183" r="4"/>
+<rect class="shape" x="16" y="208" width="58" height="28" rx="4"/>
+<circle class="solid" cx="27" cy="222" r="3"/>
+<path class="line thin" d="M37 222h27"/>
+</g>
+<path class="line" d="M74 226h14q5 0 5 5t5 5h4"/>
+<text x="44" y="255" text-anchor="middle">Gateway</text>
+</g>
+<g data-part="dashboard">
+<rect class="shape" x="110" y="182" width="88" height="48" rx="4"/>
+<path class="shape" d="M104 233h100l8 8H96z"/>
+<rect class="band" x="117" y="198" width="74" height="20"/>
+<path class="line graph" d="M117 213l12-4 12 3 14-7 14 3 16-5"/>
+<text x="154" y="255" text-anchor="middle">Dashboard</text>
+</g>
+<g data-part="alarms">
+<path class="line" d="M210 209h10"/>
+<path class="solid" d="M230 209l-11-5v10z"/>
+<circle class="halo" cx="253" cy="209" r="21"/>
+<g class="bell">
+<path class="shape" d="M242 217q4-4 4-11a7 7 0 0 1 14 0q0 7 4 11z"/>
+<path class="line" d="M250 221q3 4 6 0"/>
+</g>
+<path class="line sound" d="M237 201q-4 6 0 12M269 201q4 6 0 12"/>
+<text x="250" y="255" text-anchor="middle">Alarm</text>
+<text class="small" data-live="alarm" x="253" y="186" text-anchor="middle"></text>
+</g>
+<g data-part="signed-export">
+<path class="line" d="M214 236h94"/>
+<path class="solid" d="M320 236l-11-5v10z"/>
+<path class="shape" d="M326 182h28l12 12v48h-40z"/>
+<path class="line thin" d="M354 182v12h12M333 202h26M333 210h26M333 218h16"/>
+<path class="line graph" d="M334 232q5-8 7-2t6-1 6 0h7"/>
+<text x="334" y="255" text-anchor="middle">Signed report</text>
+</g>
+</svg>

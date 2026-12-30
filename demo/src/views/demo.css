@@ -484,7 +484,6 @@
   box-shadow: 0 0.5rem 0.75rem -0.5rem rgb(0 0 0 / 0.35);
 }
 .strip {
-  overflow: auto hidden;
   padding: 0.5rem 1rem;
 }
 .strip svg {
@@ -627,19 +626,46 @@
 .folded[open] summary {
   margin-bottom: 1rem;
 }
-/* On a phone the drawing keeps its size and slides sideways to the part that matters. */
+.strip .phone {
+  display: none;
+}
+/* A phone has its own drawing, in two rows. Its units are pixels on a screen of 390 wide. */
 @media (max-width: 48rem) {
   .strip {
     padding: 0.25rem 0;
   }
-  .strip svg {
-    width: auto;
-    height: 15.5rem;
-    max-width: none;
-    max-height: none;
+  .strip .wide {
+    display: none;
   }
-  .strip .small {
-    font-size: 15px;
+  .strip .phone {
+    display: block;
+  }
+  .strip svg {
+    max-width: 34rem;
+    max-height: 46vh;
+    margin-inline: auto;
+  }
+  .phone text:not(.small, .reading) {
+    font-size: 13px;
+  }
+  .strip .phone .small {
+    font-size: 12px;
+  }
+  .phone .reading,
+  .phone [data-live="alarm"] {
+    font-size: 13px;
+  }
+  .phone :is(.shape, .soft, .cold, .line) {
+    stroke-width: 2;
+  }
+  .phone .thin {
+    stroke-width: 1.2;
+  }
+  .phone .hit {
+    stroke-width: 1.5;
+  }
+  .strip .phone [data-name="cool-box"] :is(path:first-child, rect:last-child) {
+    transform-origin: 154px 51px;
   }
   .stage {
     margin-inline: -1rem;
