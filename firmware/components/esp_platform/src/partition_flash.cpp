@@ -11,7 +11,7 @@ bool PartitionFlash::Write(std::size_t offset, const std::uint8_t* data, std::si
 }
 
 bool PartitionFlash::EraseSector(std::size_t offset) {
-    return esp_partition_erase_range(&partition_, offset, cold_chain::kSectorSize) == ESP_OK;
+    return esp_partition_erase_range(&partition_, offset, device_kit::kSectorSize) == ESP_OK;
 }
 
 }  // namespace esp_platform
