@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "cold_chain/radio.hpp"
 #include "cold_chain/record.hpp"
 #include "cold_chain/trip.hpp"
+#include "device_kit/radio.hpp"
 
 // What the logger and the gateway say to each other. DeviceSeal and GatewaySeal encrypt it, so
 // these messages never travel as they are here.

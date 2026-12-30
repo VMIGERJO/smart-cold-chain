@@ -1,6 +1,6 @@
 #include "cold_chain/trip.hpp"
 
-#include "byte_order.hpp"
+#include "device_kit/byte_order.hpp"
 
 namespace cold_chain {
 namespace {

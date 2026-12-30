@@ -32,7 +32,7 @@ If the device finds a damaged record in its log, it skips it and says which numb
 
 ## Encryption
 
-Every message is encrypted with AES-256-GCM. That hides the contents and adds a tag of 16 bytes that only someone with the key can make, so a changed message is refused. The code comes from Mbed TLS: the version in ESP-IDF on the chip, and TF-PSA-Crypto 1.1.2 in the tests.
+Every message is encrypted with AES-256-GCM. That hides the contents and adds a tag of 16 bytes that only someone with the key can make, so a changed message is refused. The message format and the radio rules come from [device-kit](https://github.com/VMIGERJO/device-kit), which other projects use too. The encryption under them is Mbed TLS: the version in ESP-IDF on the chip, and TF-PSA-Crypto 1.1.2 in the tests.
 
 **The key.** `python -m cold_chain_gateway pair` makes a random key and sends it to both boards over their USB cables. It is not shown or stored on the computer. Each board keeps it in a part of its flash of 8 kB. A board without a key sends nothing, and the display says NOT PAIRED. Records are still stored.
 

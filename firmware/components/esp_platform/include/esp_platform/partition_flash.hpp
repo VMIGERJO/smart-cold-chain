@@ -1,12 +1,12 @@
 #pragma once
 
-#include "cold_chain/flash_device.hpp"
+#include "device_kit/flash_device.hpp"
 #include "esp_partition.h"
 
 namespace esp_platform {
 
 // One partition of the chip's flash.
-class PartitionFlash : public cold_chain::FlashDevice {
+class PartitionFlash : public device_kit::FlashDevice {
 public:
     explicit PartitionFlash(const esp_partition_t& partition) : partition_(partition) {}
 

@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "cold_chain/flash_device.hpp"
 #include "cold_chain/record_log.hpp"
 #include "cold_chain/trip.hpp"
+#include "device_kit/flash_device.hpp"
 
 namespace cold_chain {
 

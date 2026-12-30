@@ -11,7 +11,7 @@
 #include "cold_chain/record_receiver.hpp"
 #include "cold_chain/record_sender.hpp"
 #include "cold_chain/trip_keeper.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_radio.hpp"
@@ -158,7 +158,7 @@ public:
     SimulatedFlash device_key_flash{2 * kSectorSize, 8};
     SimulatedFlash gateway_key_flash{2 * kSectorSize, 9};
     SimulatedAir air;
-    Aes256Gcm cipher = esp_platform::PsaAes256Gcm();
+    Aes256Gcm cipher = device_kit::PsaAes256Gcm();
     SimulatedRadio device_radio{air, SimulatedAir::kDevice};
     SimulatedRadio gateway_radio{air, SimulatedAir::kGateway};
     SavedRecords saved;
@@ -490,7 +490,7 @@ TEST(RadioLink, CC05_NoNonceIsEverUsedTwice) {
                           std::size_t extra_size, const std::uint8_t* in, std::size_t size,
                           std::uint8_t* out) {
         twice = twice || !used.insert({key, nonce}).second;
-        return esp_platform::PsaAes256Gcm().seal(key, nonce, extra, extra_size, in, size, out);
+        return device_kit::PsaAes256Gcm().seal(key, nonce, extra, extra_size, in, size, out);
     };
     ASSERT_NO_FATAL_FAILURE(link.StartDevice());
     link.StartGateway();

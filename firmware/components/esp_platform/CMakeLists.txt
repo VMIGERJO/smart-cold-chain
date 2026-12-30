@@ -5,7 +5,6 @@ idf_component_register(
     src/gpio_wire_pin.cpp
     src/nvs_probe_numbers.cpp
     src/partition_flash.cpp
-    src/psa_aes_gcm.cpp
     src/psa_sha256.cpp
     src/spi_display_port.cpp
     src/usb_lines.cpp

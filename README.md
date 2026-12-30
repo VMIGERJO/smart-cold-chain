@@ -54,7 +54,7 @@ These come last, after all milestones. Until its gate is passed, a result that d
 
 | Folder | Contents |
 | --- | --- |
-| `firmware/components/cold_chain_core` | Device logic in C++17, without hardware calls |
+| `firmware/components/cold_chain_core` | Device logic in C++17, without hardware calls. The radio rules, message encryption and hash-chained log come from [device-kit](https://github.com/VMIGERJO/device-kit) |
 | `firmware/components/cold_chain_model` | The AI model, and the code that runs it with LiteRT for Microcontrollers |
 | `model` | Trains that model with TensorFlow, on GitHub |
 | `firmware/components/cold_chain_radio` | The driver for the SX1262 radio, on RadioLib |
@@ -62,14 +62,14 @@ These come last, after all milestones. Until its gate is passed, a result that d
 | `firmware/components/cold_chain_app` | The main program of the logger: its tasks and the watchdog |
 | `firmware/logger`, `firmware/gateway` | The programs for the two boards |
 | `firmware/emulator` | The logger for the emulator, with simulated chips below the drivers |
-| `tests` | Tests for a laptop, with simulated flash, probes, radio and display |
+| `tests` | Tests for a laptop, with simulated probes and display. The simulated flash and radio come from device-kit |
 | `simulation` | A heat model of a cool box, practice trips made with it, and a whole trip as a program: device, radio and gateway board, on simulated parts. Also the bench around the emulator |
 | `gateway` | Storage, dashboard and signed reports, in Python. See [its README](gateway/README.md) |
 | `demo` | The live demo: this code compiled for a browser, and the screens of the dashboard. See [its README](demo/README.md) |
 
 ## Run the tests
 
-Needs CMake, Ninja and a C++17 compiler. GoogleTest, LiteRT for Microcontrollers and TF-PSA-Crypto are downloaded on the first build.
+Needs CMake, Ninja and a C++17 compiler. GoogleTest, LiteRT for Microcontrollers and [device-kit](https://github.com/VMIGERJO/device-kit) are downloaded on the first build.
 
 ```bash
 cmake -G Ninja -S . -B build && cmake --build build && ctest --test-dir build -j 8

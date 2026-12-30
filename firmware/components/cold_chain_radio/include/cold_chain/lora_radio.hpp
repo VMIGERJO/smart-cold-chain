@@ -2,8 +2,9 @@
 
 #include <RadioLib.h>
 
-#include "cold_chain/lora.hpp"
-#include "cold_chain/radio.hpp"
+#include "cold_chain/kit.hpp"
+#include "device_kit/lora.hpp"
+#include "device_kit/radio.hpp"
 
 namespace cold_chain {
 

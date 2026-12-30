@@ -12,7 +12,7 @@
 #include "cold_chain/host_records.hpp"
 #include "cold_chain/logger.hpp"
 #include "cold_chain/model_predictor.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "random_key.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
@@ -77,7 +77,7 @@ struct Device {
           log(parts.records, HostSha256),
           trips(parts.trips, log, HostSha256),
           keys(parts.device_key_flash, HostSha256),
-          seal(keys, esp_platform::PsaAes256Gcm()),
+          seal(keys, device_kit::PsaAes256Gcm()),
           sender(log, parts.device_radio, seal, parts.waves, LoraSettings{}),
           calibrations(parts.calibrations, HostSha256),
           predictor(HostSha256),
@@ -117,7 +117,7 @@ void Run(const TripOptions& options) {
         trip.unix_seconds = options.start;
         return trip;
     }();
-    RecordReceiver gateway(parts.gateway_radio, parts.gateway_keys, esp_platform::PsaAes256Gcm(),
+    RecordReceiver gateway(parts.gateway_radio, parts.gateway_keys, device_kit::PsaAes256Gcm(),
                            parts.waves, host, HostSha256, LoraSettings{});
     parts.waves.OnDeviceListens([&gateway] { gateway.Listen(0); });
 

@@ -1,0 +1,4 @@
+dependencies:
+  device-kit:
+    git: https://github.com/VMIGERJO/device-kit.git
+    version: 45a96c7648900676676a0a248dac4c52c9fa19c6

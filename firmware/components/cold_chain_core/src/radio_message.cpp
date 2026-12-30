@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-#include "byte_order.hpp"
-#include "cold_chain/sealed_message.hpp"
+#include "device_kit/byte_order.hpp"
+#include "device_kit/sealed_message.hpp"
 
 namespace cold_chain {
 namespace {

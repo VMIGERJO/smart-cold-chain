@@ -4,13 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "cold_chain/kit.hpp"
+#include "device_kit/hash_log.hpp"
+
 namespace cold_chain {
-
-using Digest = std::array<std::uint8_t, 32>;
-
-// Computes SHA-256. Returns false if the crypto library fails. The platform supplies it:
-// this code never contains its own hash function.
-using Sha256 = bool (*)(const std::uint8_t* data, std::size_t size, Digest& out);
 
 // Stored in flash: add values, never renumber them.
 enum class SensorStatus : std::uint8_t {
@@ -90,21 +87,17 @@ struct Record {
     std::uint8_t version = kRecordVersion;
 };
 
-// 64 bytes: 32 of data and 32 of hash. A multiple of 32, because encrypted ESP32-S3 flash is
-// written in blocks of 32 bytes.
-inline constexpr std::size_t kRecordSize = 64;
-inline constexpr std::size_t kHashOffset = 32;
-using RecordBytes = std::array<std::uint8_t, kRecordSize>;
+// A slot of the log: 32 bytes of data and 32 of hash.
+inline constexpr std::size_t kRecordSize = kSlotSize;
+using RecordBytes = SlotBytes;
 
 // The hash covers the previous record's hash and this record's data, so changing one stored
 // record breaks the link to the next. A version 3 record can't hold a lid or a battery; those are
 // left out. Returns false for an older version, which nothing writes any more.
 bool EncodeRecord(const Record& record, const Digest& previous, Sha256 sha256, RecordBytes& out);
 
-// The hash as stored, without checking it.
-Digest StoredHash(const RecordBytes& bytes);
-
-bool ComputeHash(const RecordBytes& bytes, const Digest& previous, Sha256 sha256, Digest& out);
+// The same without the hash, for the log, which adds it.
+bool EncodeRecordData(const Record& record, RecordBytes& out);
 
 // Returns false if the bytes are not a record of a version this code knows. Does not check the hash.
 bool DecodeRecord(const RecordBytes& bytes, Record& out);

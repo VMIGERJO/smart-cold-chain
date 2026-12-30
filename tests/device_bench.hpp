@@ -8,7 +8,7 @@
 #include "cold_chain/console.hpp"
 #include "cold_chain/device.hpp"
 #include "cold_chain/record_receiver.hpp"
-#include "esp_platform/psa_aes_gcm.hpp"
+#include "device_kit/psa_aes_gcm.hpp"
 #include "sha256_host.hpp"
 #include "simulated_flash.hpp"
 #include "simulated_lcd.hpp"
@@ -106,7 +106,7 @@ protected:
               air(bench.probes, kAirProbe),
               log(bench.records, HostSha256),
               trips(bench.trip_flash, log, HostSha256),
-              seal(bench.device_keys, esp_platform::PsaAes256Gcm()),
+              seal(bench.device_keys, device_kit::PsaAes256Gcm()),
               sender(log, bench.device_radio, seal, bench.waves, cold_chain::LoraSettings{}),
               calibrations(bench.calibration_flash, HostSha256),
               predictor(bench.model, bench.note),
@@ -204,7 +204,7 @@ protected:
     SimulatedRadio gateway_radio{waves, SimulatedAir::kGateway};
     Gateway gateway;
     cold_chain::RecordReceiver receiver{gateway_radio, gateway_keys,
-                                        esp_platform::PsaAes256Gcm(), waves, gateway, HostSha256,
+                                        device_kit::PsaAes256Gcm(), waves, gateway, HostSha256,
                                         cold_chain::LoraSettings{}};
     Model model;
     std::uint32_t note = 0;
