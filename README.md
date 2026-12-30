@@ -86,3 +86,7 @@ build/cold_chain_practice_trips build/practice
 This writes 1,000 simulated trips as CSV files, about 26 MB. They are not in Git, because the same seed makes them again. The files are described in [docs/heat-model.md](docs/heat-model.md).
 
 All device names, readings and trips in this repository are invented.
+
+## Licence
+
+[MIT](LICENSE)
