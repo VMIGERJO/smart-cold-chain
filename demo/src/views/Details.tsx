@@ -1,3 +1,4 @@
+import { Folded } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import type { Modules } from "../sim/hardware.ts";
 import { AlarmPanel } from "./AlarmPanel.tsx";
@@ -6,7 +7,6 @@ import { Calibration } from "./Calibration.tsx";
 import { Chart } from "./Chart.tsx";
 import { CoolBox } from "./CoolBox.tsx";
 import { Faults } from "./Faults.tsx";
-import { Folded } from "./Folded.tsx";
 import { Forecast, ForecastModel } from "./Forecast.tsx";
 import { Hardware } from "./Hardware.tsx";
 import { HundredCuts } from "./HundredCuts.tsx";

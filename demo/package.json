@@ -18,7 +18,7 @@
     "@noble/ciphers": "^2.5.0",
     "@noble/ed25519": "^3.3.0",
     "@noble/hashes": "^2.5.1",
-    "@vmigerjo/ui-kit": "https://github.com/VMIGERJO/ui-kit/releases/download/v0.2.0/vmigerjo-ui-kit-0.2.0.tgz",
+    "@vmigerjo/ui-kit": "https://github.com/VMIGERJO/ui-kit/releases/download/v0.3.0/vmigerjo-ui-kit-0.3.0.tgz",
     "preact": "^11.3.0",
     "pyodide": "314.0.8",
     "uplot": "^1.6.32"

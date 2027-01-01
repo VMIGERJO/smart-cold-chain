@@ -1,7 +1,7 @@
+import { Folded } from "@vmigerjo/ui-kit";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import picture from "../diagram/hardware.svg?raw";
-import { Folded } from "./Folded.tsx";
 import { type HardwareName, hardware, hardwareNames, wiresOf } from "./wiring.ts";
 
 const label = "The hardware and its wires. Select a part to read about it.";
