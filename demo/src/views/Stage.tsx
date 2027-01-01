@@ -1,3 +1,4 @@
+import { StatusLine } from "@vmigerjo/ui-kit/demo";
 import { type ComponentChildren, render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import wide from "../diagram/cold-chain.svg?raw";
@@ -44,10 +45,7 @@ function Status({ control }: { control: StationControl }): ComponentChildren {
   const { state, act, startOver } = control;
   const { title, text, attention } = message(state);
   return (
-    <section className={attention ? "status attention" : "status"} aria-label="Status">
-      <p aria-live="polite">
-        <strong>{title}</strong> <span>{text}</span>
-      </p>
+    <StatusLine title={title} text={text} attention={attention}>
       {!state.powered && (
         <button type="button" onClick={() => act((station) => station.switchOn())}>
           Switch it on
@@ -58,7 +56,7 @@ function Status({ control }: { control: StationControl }): ComponentChildren {
           Start over
         </button>
       )}
-    </section>
+    </StatusLine>
   );
 }
 

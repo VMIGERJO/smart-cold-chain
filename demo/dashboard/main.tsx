@@ -1,5 +1,6 @@
 import { Frame, Title } from "@vmigerjo/ui-kit";
 import "@vmigerjo/ui-kit/style.css";
+import "@vmigerjo/ui-kit/demo.css";
 import { type ComponentChildren, render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import "../src/views/demo.css";
