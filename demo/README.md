@@ -38,7 +38,7 @@ gh run download --name wasm --dir demo/src/wasm
 
 ## Publishing
 
-Cloudflare builds every push to `main` and publishes it only if the tests in C++ and Python and `bun run check` pass. Otherwise the old version stays online.
+GitHub runs the tests in C++ and Python and `bun run check` on every push. On `main` it then sends the site to Cloudflare, but only if they pass. Otherwise the old version stays online. It doesn't wait for the firmware job, which takes about ten minutes. The steps are in `.github/workflows/check.yml`. They need a Cloudflare token as the secret `CLOUDFLARE_API_TOKEN`, and the variable `CLOUDFLARE_ACCOUNT_ID`.
 
 ## After a milestone
 
